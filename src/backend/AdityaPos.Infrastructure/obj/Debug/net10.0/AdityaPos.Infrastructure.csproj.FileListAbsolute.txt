@@ -1,0 +1,17 @@
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\bin\Debug\net10.0\AdityaPos.Infrastructure.deps.json
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\bin\Debug\net10.0\AdityaPos.Infrastructure.runtimeconfig.json
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\bin\Debug\net10.0\AdityaPos.Infrastructure.dll
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\bin\Debug\net10.0\AdityaPos.Infrastructure.pdb
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\bin\Debug\net10.0\AdityaPos.Core.dll
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\bin\Debug\net10.0\AdityaPos.Core.pdb
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\obj\Debug\net10.0\AdityaPos.Infrastructure.csproj.AssemblyReference.cache
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\obj\Debug\net10.0\AdityaPos.Infrastructure.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\obj\Debug\net10.0\AdityaPos.Infrastructure.AssemblyInfoInputs.cache
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\obj\Debug\net10.0\AdityaPos.Infrastructure.AssemblyInfo.cs
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\obj\Debug\net10.0\AdityaPos.Infrastructure.csproj.CoreCompileInputs.cache
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\obj\Debug\net10.0\AdityaPo.8ED17978.Up2Date
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\obj\Debug\net10.0\AdityaPos.Infrastructure.dll
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\obj\Debug\net10.0\refint\AdityaPos.Infrastructure.dll
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\obj\Debug\net10.0\AdityaPos.Infrastructure.pdb
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\obj\Debug\net10.0\AdityaPos.Infrastructure.genruntimeconfig.cache
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\obj\Debug\net10.0\ref\AdityaPos.Infrastructure.dll

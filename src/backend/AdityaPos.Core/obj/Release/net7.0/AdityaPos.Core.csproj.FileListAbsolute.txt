@@ -1,0 +1,12 @@
+/Applications/Aditya-POS/src/backend/AdityaPos.Core/bin/Release/net7.0/AdityaPos.Core.deps.json
+/Applications/Aditya-POS/src/backend/AdityaPos.Core/bin/Release/net7.0/AdityaPos.Core.dll
+/Applications/Aditya-POS/src/backend/AdityaPos.Core/bin/Release/net7.0/AdityaPos.Core.pdb
+/Applications/Aditya-POS/src/backend/AdityaPos.Core/obj/Release/net7.0/AdityaPos.Core.csproj.AssemblyReference.cache
+/Applications/Aditya-POS/src/backend/AdityaPos.Core/obj/Release/net7.0/AdityaPos.Core.GeneratedMSBuildEditorConfig.editorconfig
+/Applications/Aditya-POS/src/backend/AdityaPos.Core/obj/Release/net7.0/AdityaPos.Core.AssemblyInfoInputs.cache
+/Applications/Aditya-POS/src/backend/AdityaPos.Core/obj/Release/net7.0/AdityaPos.Core.AssemblyInfo.cs
+/Applications/Aditya-POS/src/backend/AdityaPos.Core/obj/Release/net7.0/AdityaPos.Core.csproj.CoreCompileInputs.cache
+/Applications/Aditya-POS/src/backend/AdityaPos.Core/obj/Release/net7.0/AdityaPos.Core.dll
+/Applications/Aditya-POS/src/backend/AdityaPos.Core/obj/Release/net7.0/refint/AdityaPos.Core.dll
+/Applications/Aditya-POS/src/backend/AdityaPos.Core/obj/Release/net7.0/AdityaPos.Core.pdb
+/Applications/Aditya-POS/src/backend/AdityaPos.Core/obj/Release/net7.0/ref/AdityaPos.Core.dll

@@ -1,0 +1,53 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: aditya-pos-postgres
+    restart: always
+    environment:
+      POSTGRES_DB: aditya_pos_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgrespassword
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: aditya-pos-api
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=aditya_pos_db;Username=postgres;Password=postgrespassword
+      - Jwt__Key=AdityaPosMasterSuperSecretKeyForJwtAuthentication2026!MustBe32BytesOrLonger
+      - Jwt__Issuer=AdityaPosApi
+      - Jwt__Audience=AdityaPosClient
+      - GSTIN_API_KEY=${GSTIN_API_KEY:-}
+    ports:
+      - "5000:80"
+
+  frontend:
+    build:
+      context: ./src/frontend
+      dockerfile: Dockerfile
+    container_name: aditya-pos-frontend
+    restart: always
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:

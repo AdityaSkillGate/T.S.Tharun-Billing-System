@@ -1,0 +1,11 @@
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Core\bin\Debug\net10.0\AdityaPos.Core.deps.json
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Core\bin\Debug\net10.0\AdityaPos.Core.dll
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Core\bin\Debug\net10.0\AdityaPos.Core.pdb
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Core\obj\Debug\net10.0\AdityaPos.Core.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Core\obj\Debug\net10.0\AdityaPos.Core.AssemblyInfoInputs.cache
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Core\obj\Debug\net10.0\AdityaPos.Core.AssemblyInfo.cs
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Core\obj\Debug\net10.0\AdityaPos.Core.csproj.CoreCompileInputs.cache
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Core\obj\Debug\net10.0\AdityaPos.Core.dll
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Core\obj\Debug\net10.0\refint\AdityaPos.Core.dll
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Core\obj\Debug\net10.0\AdityaPos.Core.pdb
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Core\obj\Debug\net10.0\ref\AdityaPos.Core.dll

@@ -1,0 +1,17 @@
+/Applications/Aditya-POS/src/backend/AdityaPos.Infrastructure/bin/Release/net7.0/AdityaPos.Infrastructure.deps.json
+/Applications/Aditya-POS/src/backend/AdityaPos.Infrastructure/bin/Release/net7.0/AdityaPos.Infrastructure.runtimeconfig.json
+/Applications/Aditya-POS/src/backend/AdityaPos.Infrastructure/bin/Release/net7.0/AdityaPos.Infrastructure.dll
+/Applications/Aditya-POS/src/backend/AdityaPos.Infrastructure/bin/Release/net7.0/AdityaPos.Infrastructure.pdb
+/Applications/Aditya-POS/src/backend/AdityaPos.Infrastructure/bin/Release/net7.0/AdityaPos.Core.dll
+/Applications/Aditya-POS/src/backend/AdityaPos.Infrastructure/bin/Release/net7.0/AdityaPos.Core.pdb
+/Applications/Aditya-POS/src/backend/AdityaPos.Infrastructure/obj/Release/net7.0/AdityaPos.Infrastructure.csproj.AssemblyReference.cache
+/Applications/Aditya-POS/src/backend/AdityaPos.Infrastructure/obj/Release/net7.0/AdityaPos.Infrastructure.GeneratedMSBuildEditorConfig.editorconfig
+/Applications/Aditya-POS/src/backend/AdityaPos.Infrastructure/obj/Release/net7.0/AdityaPos.Infrastructure.AssemblyInfoInputs.cache
+/Applications/Aditya-POS/src/backend/AdityaPos.Infrastructure/obj/Release/net7.0/AdityaPos.Infrastructure.AssemblyInfo.cs
+/Applications/Aditya-POS/src/backend/AdityaPos.Infrastructure/obj/Release/net7.0/AdityaPos.Infrastructure.csproj.CoreCompileInputs.cache
+/Applications/Aditya-POS/src/backend/AdityaPos.Infrastructure/obj/Release/net7.0/AdityaPos.Infrastructure.csproj.CopyComplete
+/Applications/Aditya-POS/src/backend/AdityaPos.Infrastructure/obj/Release/net7.0/AdityaPos.Infrastructure.dll
+/Applications/Aditya-POS/src/backend/AdityaPos.Infrastructure/obj/Release/net7.0/refint/AdityaPos.Infrastructure.dll
+/Applications/Aditya-POS/src/backend/AdityaPos.Infrastructure/obj/Release/net7.0/AdityaPos.Infrastructure.pdb
+/Applications/Aditya-POS/src/backend/AdityaPos.Infrastructure/obj/Release/net7.0/AdityaPos.Infrastructure.genruntimeconfig.cache
+/Applications/Aditya-POS/src/backend/AdityaPos.Infrastructure/obj/Release/net7.0/ref/AdityaPos.Infrastructure.dll
