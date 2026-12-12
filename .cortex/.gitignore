@@ -1,0 +1,51 @@
+cat << 'EOF' > .gitignore
+# Secrets & Environment Variables (Keep .env.example, ignore .env)
+.env
+.env.*
+!.env.example
+**/appsettings.Development.json
+**/appsettings.Production.json
+
+# Local Database & Runtime Data
+data/
+*.db
+*.sqlite
+*.sql.gz
+*.dump
+
+# .NET Build & IDE Artifacts
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+*.suo
+*.cache
+TestResults/
+
+# Node / React Frontend Artifacts
+node_modules/
+dist/
+build/
+.vite/
+
+# AI Agent & Local Tool Folders
+.agents/
+.aider-desk/
+.bob/
+.claude/
+.codeartsdoer/
+.codebuddy/
+.codestudio/
+.commandcode/
+.continue/
+.cortex/
+.forge/
+.local/
+skills/
+skills-lock.json
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log
+EOF

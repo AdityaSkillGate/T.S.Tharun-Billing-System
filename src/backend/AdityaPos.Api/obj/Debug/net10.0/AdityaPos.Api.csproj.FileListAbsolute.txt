@@ -142,3 +142,4 @@ C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Api\bin\Debug\
 C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Api\bin\Debug\net10.0\tr\Microsoft.CodeAnalysis.Workspaces.MSBuild.resources.dll
 C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Api\bin\Debug\net10.0\zh-Hans\Microsoft.CodeAnalysis.Workspaces.MSBuild.resources.dll
 C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Api\bin\Debug\net10.0\zh-Hant\Microsoft.CodeAnalysis.Workspaces.MSBuild.resources.dll
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Api\obj\Debug\net10.0\AdityaPos.Api.sourcelink.json

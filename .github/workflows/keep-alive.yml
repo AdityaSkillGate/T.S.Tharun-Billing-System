@@ -1,0 +1,27 @@
+name: Keep Render Backend Warm
+
+on:
+  schedule:
+    # Ping every 11 minutes (safely below Render free tier's 15-minute sleep threshold)
+    - cron: '*/11 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping-health:
+    name: Ping /health Endpoint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ping Render Backend /health
+        env:
+          RENDER_BACKEND_URL: ${{ vars.RENDER_BACKEND_URL || secrets.RENDER_BACKEND_URL }}
+        run: |
+          if [ -z "$RENDER_BACKEND_URL" ]; then
+            echo "::notice::Set repository variable RENDER_BACKEND_URL (for example https://aditya-pos-api.onrender.com) to enable scheduled keep-alive pings."
+            exit 0
+          fi
+
+          HEALTH_URL="${RENDER_BACKEND_URL%/}/health"
+          echo "Pinging ${HEALTH_URL}..."
+          curl -fsS --max-time 65 --retry 2 --retry-delay 3 "$HEALTH_URL"
+          echo ""

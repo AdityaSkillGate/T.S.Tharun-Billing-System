@@ -15,3 +15,4 @@ C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure
 C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\obj\Debug\net10.0\AdityaPos.Infrastructure.pdb
 C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\obj\Debug\net10.0\AdityaPos.Infrastructure.genruntimeconfig.cache
 C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\obj\Debug\net10.0\ref\AdityaPos.Infrastructure.dll
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\obj\Debug\net10.0\AdityaPos.Infrastructure.sourcelink.json

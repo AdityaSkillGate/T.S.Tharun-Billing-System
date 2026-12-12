@@ -1266,12 +1266,18 @@ public class DatabaseSeeder
         // 3. Ensure Multi-Branch Stock Initialization & Configure Low/Out of Stock Items
         var allVariants = await _context.ProductVariants.Where(v => v.TenantId == tenant.Id && v.IsActive).ToListAsync();
         var activeBranches = branches.Where(b => b.IsActive).ToList();
+        var existingStockKeys = (await _context.BranchStocks
+            .Where(s => s.TenantId == tenant.Id)
+            .Select(s => new { s.BranchId, s.ProductVariantId })
+            .ToListAsync())
+            .Select(x => (x.BranchId, x.ProductVariantId))
+            .ToHashSet();
+
         foreach (var br in activeBranches)
         {
             foreach (var variant in allVariants)
             {
-                var existing = await _context.BranchStocks.FirstOrDefaultAsync(s => s.BranchId == br.Id && s.ProductVariantId == variant.Id);
-                if (existing == null)
+                if (!existingStockKeys.Contains((br.Id, variant.Id)))
                 {
                     decimal stockQty = br.IsMainBranch ? 40m : 20m;
 

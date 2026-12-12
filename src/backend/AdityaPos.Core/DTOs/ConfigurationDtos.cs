@@ -102,3 +102,56 @@ public class UpdateModuleToggleRequest
     public string ModuleCode { get; set; } = string.Empty;
     public bool IsEnabled { get; set; }
 }
+
+public class TableStorageMetricDto
+{
+    public string TableName { get; set; } = string.Empty;
+    public long RowCount { get; set; }
+    public decimal DataKb { get; set; }
+    public decimal IndexKb { get; set; }
+    public decimal TotalKb { get; set; }
+}
+
+public class DatabaseCoreCountsDto
+{
+    public long Sales { get; set; }
+    public long SaleItems { get; set; }
+    public long SalesReturns { get; set; }
+    public long Estimates { get; set; }
+    public long Products { get; set; }
+    public long ProductVariants { get; set; }
+    public long Customers { get; set; }
+    public long StockTransactions { get; set; }
+    public long RefreshTokens { get; set; }
+    public long ExpiredRefreshTokens { get; set; }
+    public long AuditLogs { get; set; }
+}
+
+public class DatabaseStorageStatusDto
+{
+    public string Provider { get; set; } = "PostgreSQL";
+    public bool IsSupabase { get; set; }
+    public string Host { get; set; } = string.Empty;
+    public string DatabaseName { get; set; } = string.Empty;
+    public string PostgresVersion { get; set; } = string.Empty;
+    public bool SslEnabled { get; set; }
+
+    public long UsedBytes { get; set; }
+    public decimal UsedMb { get; set; }
+    public decimal LimitMb { get; set; } = 500m;
+    public decimal RemainingMb { get; set; }
+    public decimal UsagePercentage { get; set; }
+    public string StatusLevel { get; set; } = "Healthy"; // Healthy | Warning | Critical
+    public long EstimatedRemainingBills { get; set; }
+
+    public DatabaseCoreCountsDto Counts { get; set; } = new();
+    public List<TableStorageMetricDto> TopTables { get; set; } = new();
+    public DateTime MeasuredAtUtc { get; set; } = DateTime.UtcNow;
+}
+
+public class DatabaseCleanupResultDto
+{
+    public int DeletedExpiredTokens { get; set; }
+    public decimal FreedEstimatedKb { get; set; }
+    public DatabaseStorageStatusDto Storage { get; set; } = new();
+}

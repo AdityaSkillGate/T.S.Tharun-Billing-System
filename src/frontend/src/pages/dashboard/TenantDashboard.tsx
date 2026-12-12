@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../api/client';
 import GstinIntegrationDashboardPanel from '../../components/GstinIntegrationDashboardPanel';
+import DatabaseStorageCard from '../../components/DatabaseStorageCard';
 import {
   Store,
   Building,
@@ -464,7 +465,7 @@ export const TenantDashboard: React.FC = () => {
           }`}
         >
           <ShieldCheck className="w-4 h-4" />
-          <span>Integrations (GSTIN API)</span>
+          <span>Integrations &amp; DB Storage</span>
         </button>
       </div>
 
@@ -973,8 +974,13 @@ export const TenantDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 6: Integrations (GSTIN API & Credit Monitoring) */}
-      {activeTab === 'integrations' && <GstinIntegrationDashboardPanel />}
+      {/* TAB 6: Integrations & Database Storage (500 MB Free-Tier Monitor + GSTIN API) */}
+      {activeTab === 'integrations' && (
+        <div className="space-y-6">
+          <DatabaseStorageCard />
+          <GstinIntegrationDashboardPanel />
+        </div>
+      )}
 
       {/* Add Branch Modal */}
       {showAddBranch && (

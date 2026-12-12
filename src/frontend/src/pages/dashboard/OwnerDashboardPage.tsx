@@ -19,6 +19,7 @@ import {
   PackageX
 } from 'lucide-react';
 import { StockAlertsModal } from '../../components/StockAlertsModal';
+import DatabaseStorageCard from '../../components/DatabaseStorageCard';
 import { ViewType } from '../../components/Sidebar';
 
 interface OwnerDashboardPageProps {
@@ -739,6 +740,12 @@ export const OwnerDashboardPage: React.FC<OwnerDashboardPageProps> = ({ onNaviga
               )}
             </div>
           </div>
+
+          {/* 500 MB Free-Plan Database Storage Level Monitor */}
+          <DatabaseStorageCard
+            compact
+            onOpenDetails={() => onNavigateToView && onNavigateToView('organization')}
+          />
 
           {/* Stock Alerts Modal */}
           <StockAlertsModal

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Threading.RateLimiting;
 using AdityaPos.Api.Middleware;
+using AdityaPos.Api.Services;
 using AdityaPos.Core.Interfaces;
 using AdityaPos.Core.Interfaces.Repositories;
 using AdityaPos.Infrastructure.Data;
@@ -111,9 +112,59 @@ builder.Services.AddRateLimiter(options =>
     });
 });
 
-// Database Configuration
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? "Host=localhost;Port=5432;Database=aditya_pos_db;Username=postgres;Password=postgrespassword";
+// Database Configuration (supports ConnectionStrings:DefaultConnection, SUPABASE_DB_CONNECTION_STRING, or DATABASE_URL)
+static string BuildNormalizedPostgresConnectionString(IConfiguration configuration)
+{
+    var raw = Environment.GetEnvironmentVariable("SUPABASE_DB_CONNECTION_STRING");
+    if (string.IsNullOrWhiteSpace(raw))
+        raw = Environment.GetEnvironmentVariable("DATABASE_URL");
+    if (string.IsNullOrWhiteSpace(raw))
+        raw = configuration.GetConnectionString("DefaultConnection");
+    if (string.IsNullOrWhiteSpace(raw))
+        raw = "Host=localhost;Port=5432;Database=aditya_pos_db;Username=postgres;Password=postgrespassword";
+
+    var csBuilder = new Npgsql.NpgsqlConnectionStringBuilder();
+    if (raw.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) ||
+        raw.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+    {
+        var uri = new Uri(raw);
+        var userInfo = uri.UserInfo.Split(':', 2);
+        csBuilder.Host = uri.Host;
+        csBuilder.Port = uri.Port > 0 ? uri.Port : 5432;
+        csBuilder.Database = uri.AbsolutePath.TrimStart('/');
+        if (userInfo.Length > 0) csBuilder.Username = Uri.UnescapeDataString(userInfo[0]);
+        if (userInfo.Length > 1) csBuilder.Password = Uri.UnescapeDataString(userInfo[1]);
+    }
+    else
+    {
+        csBuilder.ConnectionString = raw;
+    }
+
+    var isSupabase = !string.IsNullOrWhiteSpace(csBuilder.Host) &&
+        csBuilder.Host.Contains("supabase", StringComparison.OrdinalIgnoreCase);
+    if (isSupabase)
+    {
+        if (csBuilder.SslMode == Npgsql.SslMode.Prefer || csBuilder.SslMode == Npgsql.SslMode.Disable)
+        {
+            csBuilder.SslMode = Npgsql.SslMode.Require;
+        }
+        if (csBuilder.MaxPoolSize == 100)
+        {
+            csBuilder.MaxPoolSize = 15; // Safe connection pool cap for Supabase Free Tier
+        }
+        if (csBuilder.Port == 6543)
+        {
+            csBuilder.NoResetOnClose = true;
+            csBuilder.MaxAutoPrepare = 0; // Required for PgBouncer transaction mode (port 6543)
+        }
+        if (csBuilder.Timeout == 15) csBuilder.Timeout = 30;
+        if (csBuilder.CommandTimeout == 30) csBuilder.CommandTimeout = 60;
+    }
+
+    return csBuilder.ConnectionString;
+}
+
+var connectionString = BuildNormalizedPostgresConnectionString(builder.Configuration);
 
 builder.Services.AddDbContext<AppDbContext>((serviceProvider, options) =>
 {
@@ -210,6 +261,11 @@ builder.Services.AddScoped<IGstReportingService, GstReportingService>();
 builder.Services.AddScoped<IReportingService, ReportingService>();
 builder.Services.AddScoped<IExcelImportService, ExcelImportService>();
 builder.Services.AddScoped<DatabaseSeeder>();
+builder.Services.AddHttpClient(RenderKeepAliveOptions.HttpClientName, client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
+builder.Services.AddHostedService<RenderKeepAliveService>();
 
 // JWT Authentication
 var jwtSettings = builder.Configuration.GetSection("Jwt");
@@ -272,14 +328,28 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
-// CORS Configuration
+// CORS Configuration (supports CORS_ALLOWED_ORIGINS comma-separated list, or open cross-origin for separated frontend hosting)
+var corsOriginsRaw = Environment.GetEnvironmentVariable("CORS_ALLOWED_ORIGINS");
+var corsOrigins = string.IsNullOrWhiteSpace(corsOriginsRaw)
+    ? Array.Empty<string>()
+    : corsOriginsRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowAll", policy =>
+    options.AddPolicy("FrontendCors", policy =>
     {
-        policy.AllowAnyOrigin()
-              .AllowAnyMethod()
-              .AllowAnyHeader();
+        if (corsOrigins.Length > 0 && !corsOrigins.Contains("*"))
+        {
+            policy.WithOrigins(corsOrigins)
+                  .AllowAnyMethod()
+                  .AllowAnyHeader();
+        }
+        else
+        {
+            policy.AllowAnyOrigin()
+                  .AllowAnyMethod()
+                  .AllowAnyHeader();
+        }
     });
 });
 
@@ -288,6 +358,14 @@ builder.Services.AddResponseCompression(options =>
 {
     options.EnableForHttps = true;
 });
+
+var renderPort = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(renderPort) &&
+    string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")) &&
+    int.TryParse(renderPort, out var parsedRenderPort))
+{
+    builder.WebHost.UseUrls($"http://+:{parsedRenderPort}");
+}
 
 var app = builder.Build();
 
@@ -299,11 +377,29 @@ using (var scope = app.Services.CreateScope())
     try
     {
         var context = services.GetRequiredService<AppDbContext>();
-        await context.Database.MigrateAsync();
+        var pendingMigrations = await context.Database.GetPendingMigrationsAsync();
+        if (pendingMigrations.Any())
+        {
+            await context.Database.MigrateAsync();
+        }
 
-        var seeder = services.GetRequiredService<DatabaseSeeder>();
-        await seeder.SeedAsync();
-        logger.LogInformation("Database initialized and seeded successfully.");
+        var forceSeed = string.Equals(Environment.GetEnvironmentVariable("FORCE_SEED"), "true", StringComparison.OrdinalIgnoreCase);
+        var alreadyPopulated = !forceSeed
+            && await context.Tenants.IgnoreQueryFilters().AnyAsync()
+            && await context.Users.IgnoreQueryFilters().AnyAsync()
+            && await context.Products.IgnoreQueryFilters().AnyAsync()
+            && await context.BranchStocks.IgnoreQueryFilters().AnyAsync();
+
+        if (!alreadyPopulated)
+        {
+            var seeder = services.GetRequiredService<DatabaseSeeder>();
+            await seeder.SeedAsync();
+            logger.LogInformation("Database initialized and seeded successfully.");
+        }
+        else
+        {
+            logger.LogInformation("Database already initialized; skipping startup seed checks.");
+        }
     }
     catch (Exception ex)
     {
@@ -312,6 +408,7 @@ using (var scope = app.Services.CreateScope())
 }
 
 // Middleware Pipeline
+app.UseCors("FrontendCors");
 app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseMiddleware<GlobalExceptionMiddleware>();
 
@@ -337,11 +434,20 @@ app.UseSwaggerUI(c =>
     c.RoutePrefix = "swagger";
 });
 
-app.UseCors("AllowAll");
-
 app.UseAuthentication();
 app.UseMiddleware<TenantResolutionMiddleware>();
 app.UseAuthorization();
+
+// Lightweight health & keep-alive check for Render (supports GET/HEAD, bypasses rate limiting and DB)
+app.MapMethods("/health", new[] { HttpMethods.Get, HttpMethods.Head }, () => Results.Ok(new
+{
+    status = "Healthy",
+    service = "Aditya POS Web API",
+    timestamp = DateTime.UtcNow,
+    version = "1.0.0"
+}))
+.AllowAnonymous()
+.DisableRateLimiting();
 
 app.MapHealthChecks("/healthz");
 app.MapControllers();

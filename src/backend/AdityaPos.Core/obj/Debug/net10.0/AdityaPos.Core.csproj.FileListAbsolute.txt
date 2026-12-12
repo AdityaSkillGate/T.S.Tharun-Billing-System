@@ -9,3 +9,4 @@ C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Core\obj\Debug
 C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Core\obj\Debug\net10.0\refint\AdityaPos.Core.dll
 C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Core\obj\Debug\net10.0\AdityaPos.Core.pdb
 C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Core\obj\Debug\net10.0\ref\AdityaPos.Core.dll
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Core\obj\Debug\net10.0\AdityaPos.Core.sourcelink.json

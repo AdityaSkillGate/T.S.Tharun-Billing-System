@@ -240,4 +240,169 @@ public class TenantConfigurationsController : ControllerBase
         await _context.SaveChangesAsync();
         return Ok(new { message = "Inventory settings updated successfully." });
     }
+
+    [HttpGet("database-storage")]
+    public async Task<ActionResult<DatabaseStorageStatusDto>> GetDatabaseStorageStatus(CancellationToken cancellationToken)
+    {
+        var dto = await BuildDatabaseStorageStatusAsync(cancellationToken);
+        return Ok(dto);
+    }
+
+    [HttpPost("database-storage/cleanup")]
+    public async Task<ActionResult<DatabaseCleanupResultDto>> OptimizeDatabaseStorage(CancellationToken cancellationToken)
+    {
+        var hasAdminRole = _currentUserService.IsSuperAdmin || _currentUserService.Roles.Any(r =>
+            r.Contains("Owner", StringComparison.OrdinalIgnoreCase) ||
+            r.Contains("Admin", StringComparison.OrdinalIgnoreCase) ||
+            r.Contains("Manager", StringComparison.OrdinalIgnoreCase));
+        if (!hasAdminRole)
+        {
+            return StatusCode(403, new { message = "Administrator or Proprietor permission is required to optimize database storage." });
+        }
+
+        var before = await BuildDatabaseStorageStatusAsync(cancellationToken);
+
+        var cutoff = DateTime.UtcNow.AddDays(-7);
+        var staleTokens = await _context.RefreshTokens
+            .Where(t => t.RevokedAt != null || t.ExpiresAt < cutoff)
+            .ToListAsync(cancellationToken);
+
+        int deletedCount = staleTokens.Count;
+        if (deletedCount > 0)
+        {
+            _context.RefreshTokens.RemoveRange(staleTokens);
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+
+        try
+        {
+            await _context.Database.ExecuteSqlRawAsync("ANALYZE;", cancellationToken);
+        }
+        catch
+        {
+            // Ignore if managed database pool restricts ANALYZE on shared roles
+        }
+
+        var after = await BuildDatabaseStorageStatusAsync(cancellationToken);
+        var freedKb = Math.Max(0m, Math.Round((before.UsedBytes - after.UsedBytes) / 1024m, 2));
+
+        return Ok(new DatabaseCleanupResultDto
+        {
+            DeletedExpiredTokens = deletedCount,
+            FreedEstimatedKb = freedKb,
+            Storage = after
+        });
+    }
+
+    private async Task<DatabaseStorageStatusDto> BuildDatabaseStorageStatusAsync(CancellationToken cancellationToken)
+    {
+        decimal limitMb = 500m;
+        var limitEnv = Environment.GetEnvironmentVariable("DATABASE_STORAGE_LIMIT_MB");
+        if (decimal.TryParse(limitEnv, out var parsedLimit) && parsedLimit > 0m)
+        {
+            limitMb = parsedLimit;
+        }
+
+        var rawConnStr = _context.Database.GetConnectionString() ?? string.Empty;
+        var csBuilder = new Npgsql.NpgsqlConnectionStringBuilder(rawConnStr);
+        var host = csBuilder.Host ?? "localhost";
+        var dbName = csBuilder.Database ?? "aditya_pos_db";
+        var isSupabase = host.Contains("supabase", StringComparison.OrdinalIgnoreCase);
+
+        long usedBytes = 0;
+        string pgVersion = "PostgreSQL 16";
+        var topTables = new List<TableStorageMetricDto>();
+
+        var conn = _context.Database.GetDbConnection();
+        var shouldClose = conn.State != System.Data.ConnectionState.Open;
+        if (shouldClose) await conn.OpenAsync(cancellationToken);
+
+        try
+        {
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "SELECT pg_database_size(current_database()), version();";
+                using var reader = await cmd.ExecuteReaderAsync(cancellationToken);
+                if (await reader.ReadAsync(cancellationToken))
+                {
+                    usedBytes = reader.IsDBNull(0) ? 0L : reader.GetInt64(0);
+                    var fullVer = reader.IsDBNull(1) ? "" : reader.GetString(1);
+                    pgVersion = fullVer.Split(" on ")[0].Trim();
+                }
+            }
+
+            using (var tblCmd = conn.CreateCommand())
+            {
+                tblCmd.CommandText = @"
+                    SELECT relname,
+                           COALESCE(n_live_tup, 0) AS row_count,
+                           ROUND(pg_relation_size(relid) / 1024.0, 1) AS data_kb,
+                           ROUND(pg_indexes_size(relid) / 1024.0, 1) AS index_kb,
+                           ROUND(pg_total_relation_size(relid) / 1024.0, 1) AS total_kb
+                    FROM pg_stat_user_tables
+                    ORDER BY pg_total_relation_size(relid) DESC
+                    LIMIT 12;";
+                using var reader = await tblCmd.ExecuteReaderAsync(cancellationToken);
+                while (await reader.ReadAsync(cancellationToken))
+                {
+                    topTables.Add(new TableStorageMetricDto
+                    {
+                        TableName = reader.GetString(0),
+                        RowCount = reader.GetInt64(1),
+                        DataKb = reader.GetDecimal(2),
+                        IndexKb = reader.GetDecimal(3),
+                        TotalKb = reader.GetDecimal(4)
+                    });
+                }
+            }
+        }
+        finally
+        {
+            if (shouldClose) await conn.CloseAsync();
+        }
+
+        var cutoff = DateTime.UtcNow.AddDays(-7);
+        var counts = new DatabaseCoreCountsDto
+        {
+            Sales = await _context.Sales.IgnoreQueryFilters().LongCountAsync(cancellationToken),
+            SaleItems = await _context.SaleItems.IgnoreQueryFilters().LongCountAsync(cancellationToken),
+            SalesReturns = await _context.SalesReturns.IgnoreQueryFilters().LongCountAsync(cancellationToken),
+            Estimates = await _context.Estimates.IgnoreQueryFilters().LongCountAsync(cancellationToken),
+            Products = await _context.Products.IgnoreQueryFilters().LongCountAsync(cancellationToken),
+            ProductVariants = await _context.ProductVariants.IgnoreQueryFilters().LongCountAsync(cancellationToken),
+            Customers = await _context.Customers.IgnoreQueryFilters().LongCountAsync(cancellationToken),
+            StockTransactions = await _context.StockTransactions.IgnoreQueryFilters().LongCountAsync(cancellationToken),
+            RefreshTokens = await _context.RefreshTokens.LongCountAsync(cancellationToken),
+            ExpiredRefreshTokens = await _context.RefreshTokens.LongCountAsync(t => t.RevokedAt != null || t.ExpiresAt < cutoff, cancellationToken),
+            AuditLogs = await _context.AuditLogs.IgnoreQueryFilters().LongCountAsync(cancellationToken)
+        };
+
+        var usedMb = Math.Round(usedBytes / (1024m * 1024m), 2);
+        var remainingMb = Math.Max(0m, Math.Round(limitMb - usedMb, 2));
+        var usagePct = limitMb > 0 ? Math.Min(100m, Math.Round((usedMb / limitMb) * 100m, 2)) : 0m;
+        var statusLevel = usagePct >= 90m ? "Critical" : (usagePct >= 70m ? "Warning" : "Healthy");
+
+        // At ~8 KB indexed footprint per average 5-item bill (128 bills per MB)
+        var estimatedRemainingBills = (long)Math.Floor(remainingMb * 128m);
+
+        return new DatabaseStorageStatusDto
+        {
+            Provider = isSupabase ? "Supabase Cloud PostgreSQL" : "Local PostgreSQL",
+            IsSupabase = isSupabase,
+            Host = host,
+            DatabaseName = dbName,
+            PostgresVersion = pgVersion,
+            SslEnabled = csBuilder.SslMode != Npgsql.SslMode.Disable && isSupabase,
+            UsedBytes = usedBytes,
+            UsedMb = usedMb,
+            LimitMb = limitMb,
+            RemainingMb = remainingMb,
+            UsagePercentage = usagePct,
+            StatusLevel = statusLevel,
+            EstimatedRemainingBills = estimatedRemainingBills,
+            Counts = counts,
+            TopTables = topTables,
+            MeasuredAtUtc = DateTime.UtcNow
+        };
+    }
 }

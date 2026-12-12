@@ -1,6 +1,36 @@
 import axios from 'axios';
 
-// Create Axios instance without hardcoded relative baseURL that interferes with leading slashes
+const rawApiBase = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/+$/, '');
+const apiBasePrefix = rawApiBase.endsWith('/api/v1') ? rawApiBase : `${rawApiBase}/api/v1`;
+
+// 10-minute keep-alive interval (safely below Render free tier's 15-minute sleep threshold)
+export const KEEP_ALIVE_INTERVAL_MS = 10 * 60 * 1000;
+
+export function getHealthEndpointUrl(): string {
+  const configuredBase = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+  if (!configuredBase) {
+    return '/health';
+  }
+
+  const rootBase = configuredBase.endsWith('/api/v1')
+    ? configuredBase.slice(0, -'/api/v1'.length)
+    : configuredBase;
+
+  return `${rootBase}/health`;
+}
+
+export async function pingBackendHealth(): Promise<void> {
+  try {
+    await fetch(getHealthEndpointUrl(), {
+      method: 'GET',
+      cache: 'no-store',
+    });
+  } catch {
+    // Silent background keep-alive; transient wake-up/network errors should not disrupt POS operators
+  }
+}
+
+// Create Axios instance supporting both local Vite proxy (/api/v1) and remote Render origin (VITE_API_BASE_URL)
 const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
@@ -8,7 +38,6 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  // Normalize URL to always prefix with /api/v1 if not an absolute HTTP URL
   if (config.url) {
     if (!config.url.startsWith('http://') && !config.url.startsWith('https://')) {
       let cleanUrl = config.url;
@@ -25,7 +54,7 @@ api.interceptors.request.use((config) => {
         cleanUrl = `/${cleanUrl}`;
       }
 
-      config.url = `/api/v1${cleanUrl}`;
+      config.url = `${apiBasePrefix}${cleanUrl}`;
     }
   }
 

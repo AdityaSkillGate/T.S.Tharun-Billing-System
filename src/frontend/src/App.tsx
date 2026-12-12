@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { KEEP_ALIVE_INTERVAL_MS, pingBackendHealth } from './api/client';
 import { Sidebar, ViewType } from './components/Sidebar';
 import { TopHeader } from './components/TopHeader';
 import { LoginPage } from './pages/auth/LoginPage';
@@ -129,6 +130,17 @@ const MainLayout: React.FC = () => {
 };
 
 export const App: React.FC = () => {
+  useEffect(() => {
+    void pingBackendHealth();
+    const timerId = window.setInterval(() => {
+      void pingBackendHealth();
+    }, KEEP_ALIVE_INTERVAL_MS);
+
+    return () => {
+      window.clearInterval(timerId);
+    };
+  }, []);
+
   return (
     <AuthProvider>
       <MainLayout />

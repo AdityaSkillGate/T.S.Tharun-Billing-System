@@ -16,7 +16,6 @@ public class HealthController : ControllerBase
     }
 
     [HttpGet]
-    [Route("/health")]
     [Route("/api/v1/health")]
     public async Task<IActionResult> GetHealth()
     {
