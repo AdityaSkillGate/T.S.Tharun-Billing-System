@@ -74,10 +74,45 @@ interface CartItem {
   unitName: string;
   quantity: number;
   unitPrice: number;
+  increasePercentage: number;
   discountPercentage: number;
   discountAmount: number;
   taxRatePercentage: number;
   lineTotal: number;
+}
+
+const DEFAULT_INCREASE_PERCENTAGE = 20;
+
+function getEffectiveUnitPrice(item: Pick<CartItem, 'unitPrice' | 'increasePercentage'>): number {
+  const base = Math.max(0, Number(item.unitPrice) || 0);
+  const inc = Number(item.increasePercentage) || 0;
+  return Math.round(base * (1 + inc / 100) * 100) / 100;
+}
+
+function recalculateCartLine(
+  item: CartItem,
+  overrides: Partial<Pick<CartItem, 'quantity' | 'unitPrice' | 'increasePercentage' | 'discountPercentage'>> = {}
+): CartItem {
+  const quantity = overrides.quantity ?? item.quantity;
+  const unitPrice = overrides.unitPrice ?? item.unitPrice;
+  const increasePercentage = overrides.increasePercentage ?? item.increasePercentage;
+  const discountPercentage = overrides.discountPercentage ?? item.discountPercentage;
+
+  const effectiveRate = getEffectiveUnitPrice({ unitPrice, increasePercentage });
+  const grossLine = Math.round(quantity * effectiveRate * 100) / 100;
+  const discountAmount =
+    discountPercentage > 0 ? Math.round(grossLine * (discountPercentage / 100) * 100) / 100 : 0;
+  const lineTotal = Math.round(Math.max(0, grossLine - discountAmount) * 100) / 100;
+
+  return {
+    ...item,
+    quantity,
+    unitPrice,
+    increasePercentage,
+    discountPercentage,
+    discountAmount,
+    lineTotal,
+  };
 }
 
 type Customer = CustomerRecord;
@@ -119,6 +154,7 @@ export const PosBillingPage: React.FC = () => {
   // Cart & Document settings
   const [cart, setCart] = useState<CartItem[]>([]);
   const [documentType, setDocumentType] = useState<number>(1); // 1 = GstTaxInvoice, 2 = NonGstRetailBill
+  const [defaultIncreasePct, setDefaultIncreasePct] = useState<number>(DEFAULT_INCREASE_PERCENTAGE);
   const [billDiscountPercentage, setBillDiscountPercentage] = useState<number>(0);
   const [billDiscountAmount, setBillDiscountAmount] = useState<number>(0);
 
@@ -330,35 +366,29 @@ export const PosBillingPage: React.FC = () => {
       const existingIndex = prev.findIndex((c) => c.variantId === item.variantId);
       if (existingIndex >= 0) {
         const updated = [...prev];
-        const newQty = updated[existingIndex].quantity + 1;
-        const lineTotal = newQty * updated[existingIndex].unitPrice;
-        updated[existingIndex] = {
-          ...updated[existingIndex],
-          quantity: newQty,
-          lineTotal,
-        };
+        updated[existingIndex] = recalculateCartLine(updated[existingIndex], {
+          quantity: updated[existingIndex].quantity + 1,
+        });
         return updated;
       } else {
-        const lineTotal = 1 * item.sellingPrice;
-        return [
-          ...prev,
-          {
-            variantId: item.variantId,
-            productId: item.productId,
-            productName: item.productName || item.name || 'Product',
-            variantName: item.variantName,
-            sku: item.sku,
-            barcode: item.barcode,
-            hsnCode: item.hsnCode,
-            unitName: item.unitSymbol || item.unitName || 'pc',
-            quantity: 1,
-            unitPrice: item.sellingPrice,
-            discountPercentage: 0,
-            discountAmount: 0,
-            taxRatePercentage: item.taxRatePercentage || 18,
-            lineTotal,
-          },
-        ];
+        const newItem: CartItem = {
+          variantId: item.variantId,
+          productId: item.productId,
+          productName: item.productName || item.name || 'Product',
+          variantName: item.variantName,
+          sku: item.sku,
+          barcode: item.barcode,
+          hsnCode: item.hsnCode,
+          unitName: item.unitSymbol || item.unitName || 'pc',
+          quantity: 1,
+          unitPrice: item.sellingPrice,
+          increasePercentage: defaultIncreasePct,
+          discountPercentage: 0,
+          discountAmount: 0,
+          taxRatePercentage: item.taxRatePercentage || 18,
+          lineTotal: 0,
+        };
+        return [...prev, recalculateCartLine(newItem)];
       }
     });
     setSearchQuery('');
@@ -373,9 +403,7 @@ export const PosBillingPage: React.FC = () => {
     }
     setCart((prev) => {
       const updated = [...prev];
-      const item = updated[index];
-      const lineTotal = newQty * item.unitPrice - item.discountAmount;
-      updated[index] = { ...item, quantity: newQty, lineTotal };
+      updated[index] = recalculateCartLine(updated[index], { quantity: newQty });
       return updated;
     });
   };
@@ -383,20 +411,28 @@ export const PosBillingPage: React.FC = () => {
   const updateUnitPrice = (index: number, price: number) => {
     setCart((prev) => {
       const updated = [...prev];
-      const item = updated[index];
-      const lineTotal = item.quantity * price - item.discountAmount;
-      updated[index] = { ...item, unitPrice: price, lineTotal };
+      updated[index] = recalculateCartLine(updated[index], { unitPrice: Math.max(0, price) });
       return updated;
     });
+  };
+
+  const updateIncreasePercentage = (index: number, incPct: number) => {
+    setCart((prev) => {
+      const updated = [...prev];
+      updated[index] = recalculateCartLine(updated[index], { increasePercentage: incPct });
+      return updated;
+    });
+  };
+
+  const applyDefaultIncreaseToAll = (incPct: number) => {
+    setDefaultIncreasePct(incPct);
+    setCart((prev) => prev.map((item) => recalculateCartLine(item, { increasePercentage: incPct })));
   };
 
   const updateDiscount = (index: number, discountPct: number) => {
     setCart((prev) => {
       const updated = [...prev];
-      const item = updated[index];
-      const discountAmount = Math.round(item.quantity * item.unitPrice * (discountPct / 100));
-      const lineTotal = item.quantity * item.unitPrice - discountAmount;
-      updated[index] = { ...item, discountPercentage: discountPct, discountAmount, lineTotal };
+      updated[index] = recalculateCartLine(updated[index], { discountPercentage: Math.max(0, Math.min(100, discountPct)) });
       return updated;
     });
   };
@@ -407,7 +443,7 @@ export const PosBillingPage: React.FC = () => {
 
   // Memoized Cart Financial Calculations
   const { grossSubTotal, totalItemDiscounts, calculatedBillDiscount, estimatedTaxable, estimatedGst, grandTotal, roundOff } = useMemo(() => {
-    const gross = cart.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+    const gross = cart.reduce((sum, item) => sum + item.quantity * getEffectiveUnitPrice(item), 0);
     const itemDisc = cart.reduce((sum, item) => sum + item.discountAmount, 0);
     const billDisc =
       billDiscountAmount > 0
@@ -517,7 +553,7 @@ export const PosBillingPage: React.FC = () => {
         items: cart.map((i) => ({
           productVariantId: i.variantId,
           quantity: i.quantity,
-          unitPrice: i.unitPrice,
+          unitPrice: getEffectiveUnitPrice(i),
           discountPercentage: i.discountPercentage,
           discountAmount: i.discountAmount,
         })),
@@ -534,8 +570,14 @@ export const PosBillingPage: React.FC = () => {
       setBillDiscountPercentage(0);
       setBillDiscountAmount(0);
       setCustomerName('Walk-in Customer');
+      setCustomerLegalName('');
+      setCustomerTradeName('');
       setCustomerPhone('');
+      setCustomerGstin('');
+      setCustomerBillingAddress('');
+      setCustomerDeliveryAddress('');
       setSelectedCustomerId('');
+      setSelectedCustomer(null);
       loadHeldSales();
     } catch (err: any) {
       alert(err.response?.data?.message || 'Checkout failed');
@@ -554,10 +596,12 @@ export const PosBillingPage: React.FC = () => {
         documentType,
         customerName,
         customerPhone,
+        customerBillingAddress: customerBillingAddress || null,
+        customerDeliveryAddress: customerDeliveryAddress || null,
         items: cart.map((i) => ({
           productVariantId: i.variantId,
           quantity: i.quantity,
-          unitPrice: i.unitPrice,
+          unitPrice: getEffectiveUnitPrice(i),
           discountPercentage: i.discountPercentage,
         })),
       });
@@ -575,6 +619,8 @@ export const PosBillingPage: React.FC = () => {
       const saleData = full.data;
       setCustomerName(saleData.customerName);
       setCustomerPhone(saleData.customerPhone || '');
+      setCustomerBillingAddress(saleData.customerBillingAddress || saleData.customerAddress || '');
+      setCustomerDeliveryAddress(saleData.customerDeliveryAddress || '');
       setDocumentType(saleData.documentType);
 
       const restoredCart: CartItem[] = saleData.items.map((i: any) => ({
@@ -588,6 +634,7 @@ export const PosBillingPage: React.FC = () => {
         unitName: i.unitName,
         quantity: i.quantity,
         unitPrice: i.unitPrice,
+        increasePercentage: 0,
         discountPercentage: i.discountPercentage,
         discountAmount: i.discountAmount,
         taxRatePercentage: i.taxRatePercentage,
@@ -776,6 +823,28 @@ export const PosBillingPage: React.FC = () => {
                   })}
               </div>
             )}
+          </div>
+
+          {/* Custom Markup % Control (applies to all added products; individual rows can override in INC %) */}
+          <div className="flex items-center space-x-1.5 bg-indigo-50/70 border border-indigo-200 rounded-lg px-2.5 py-1 shrink-0">
+            <label
+              htmlFor="pos-custom-inc-pct"
+              className="text-[11px] font-bold text-indigo-800 whitespace-nowrap"
+            >
+              Custom %
+            </label>
+            <input
+              id="pos-custom-inc-pct"
+              type="number"
+              step="1"
+              value={defaultIncreasePct}
+              onChange={(e) => {
+                const parsed = Number(e.target.value);
+                applyDefaultIncreaseToAll(Number.isFinite(parsed) ? parsed : 0);
+              }}
+              aria-label="Custom increase percentage for all products"
+              className="w-14 text-right font-bold text-indigo-700 bg-white border border-indigo-300 rounded px-1.5 py-0.5 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+            />
           </div>
 
           {/* Quick Department Category Filter Pills */}
@@ -1026,41 +1095,66 @@ export const PosBillingPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Registered / Legal vs Trade & Separate Billing/Delivery Review Strip */}
-          {selectedCustomer && (
-            <div className="bg-slate-50 border-b border-slate-200 px-3 py-1.5 text-[11px] flex flex-wrap items-center justify-between gap-2 shrink-0">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-slate-700 min-w-0">
-                {customerLegalName && (
-                  <span>
-                    <strong className="text-slate-500 uppercase text-[9px] mr-1">Legal:</strong>
-                    <span className="font-semibold text-slate-900">{customerLegalName}</span>
-                  </span>
-                )}
-                {customerTradeName && (
-                  <span>
-                    <strong className="text-slate-500 uppercase text-[9px] mr-1">Trade:</strong>
-                    <span className="font-medium text-slate-800">{customerTradeName}</span>
-                  </span>
-                )}
-                <span className="truncate max-w-sm" title={customerBillingAddress}>
-                  <strong className="text-slate-500 uppercase text-[9px] mr-1">Billing:</strong>
-                  <span>{customerBillingAddress || selectedCustomer.registeredAddress || '—'}</span>
-                </span>
-                {customerDeliveryAddress && (
-                  <span className="truncate max-w-sm text-indigo-800" title={customerDeliveryAddress}>
-                    <strong className="text-indigo-500 uppercase text-[9px] mr-1">Delivery:</strong>
-                    <span>{customerDeliveryAddress}</span>
-                  </span>
+          {/* Editable Billing & Separate Delivery Address Strip */}
+          <div className="bg-slate-50/90 border-b border-slate-200 px-3 py-1.5 text-[11px] flex flex-col gap-1.5 shrink-0">
+            {selectedCustomer && (customerLegalName || customerTradeName || getGstinBillingWarning(selectedCustomer)) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-slate-700 min-w-0">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 min-w-0">
+                  {customerLegalName && (
+                    <span>
+                      <strong className="text-slate-500 uppercase text-[9px] mr-1">Legal:</strong>
+                      <span className="font-semibold text-slate-900">{customerLegalName}</span>
+                    </span>
+                  )}
+                  {customerTradeName && (
+                    <span>
+                      <strong className="text-slate-500 uppercase text-[9px] mr-1">Trade:</strong>
+                      <span className="font-medium text-slate-800">{customerTradeName}</span>
+                    </span>
+                  )}
+                </div>
+                {getGstinBillingWarning(selectedCustomer) && (
+                  <div className="flex items-center space-x-1 text-amber-800 bg-amber-100/80 border border-amber-300 px-2 py-0.5 rounded font-semibold text-[10px]">
+                    <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />
+                    <span>{getGstinBillingWarning(selectedCustomer)}</span>
+                  </div>
                 )}
               </div>
-              {getGstinBillingWarning(selectedCustomer) && (
-                <div className="flex items-center space-x-1 text-amber-800 bg-amber-100/80 border border-amber-300 px-2 py-0.5 rounded font-semibold text-[10px]">
-                  <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />
-                  <span>{getGstinBillingWarning(selectedCustomer)}</span>
-                </div>
-              )}
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-[10px] font-bold uppercase text-slate-500 shrink-0 w-16">Billing Addr</span>
+                <input
+                  type="text"
+                  value={customerBillingAddress}
+                  onChange={(e) => setCustomerBillingAddress(e.target.value)}
+                  placeholder="Billing / Registered address (optional for walk-in)"
+                  className="flex-1 min-w-0 px-2 py-1 bg-white border border-slate-200 rounded text-[11px] text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                />
+              </div>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-[10px] font-bold uppercase text-indigo-600 shrink-0 w-20">Delivery Addr</span>
+                <input
+                  type="text"
+                  value={customerDeliveryAddress}
+                  onChange={(e) => setCustomerDeliveryAddress(e.target.value)}
+                  placeholder="Separate delivery / site address (if different)"
+                  className="flex-1 min-w-0 px-2 py-1 bg-white border border-indigo-200 rounded text-[11px] text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                />
+                {customerBillingAddress && customerDeliveryAddress !== customerBillingAddress && (
+                  <button
+                    type="button"
+                    onClick={() => setCustomerDeliveryAddress(customerBillingAddress)}
+                    className="px-2 py-1 bg-slate-200/80 hover:bg-slate-300 text-slate-700 rounded text-[10px] font-semibold shrink-0 cursor-pointer"
+                    title="Copy Billing Address to Delivery Address"
+                  >
+                    Same
+                  </button>
+                )}
+              </div>
             </div>
-          )}
+          </div>
 
           {/* Cart Table */}
           <div className="flex-1 overflow-y-auto">
@@ -1071,7 +1165,8 @@ export const PosBillingPage: React.FC = () => {
                   <th className="py-2.5 px-2 text-center w-28">Qty</th>
                   <th className="py-2.5 px-2 text-right w-24">Price (₹)</th>
                   <th className="py-2.5 px-2 text-right w-20">Disc (%)</th>
-                  {documentType === 1 && <th className="py-2.5 px-2 text-center w-16">GST</th>}
+                  {documentType === 1 && <th className="py-2.5 px-2 text-center w-14">GST</th>}
+                  <th className="py-2.5 px-2 text-right w-20 text-indigo-700">Inc %</th>
                   <th className="py-2.5 px-3 text-right w-28">Total (₹)</th>
                   <th className="py-2.5 px-2 text-center w-10"></th>
                 </tr>
@@ -1079,7 +1174,7 @@ export const PosBillingPage: React.FC = () => {
               <tbody className="divide-y divide-slate-100">
                 {cart.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-20 text-center text-slate-400">
+                    <td colSpan={documentType === 1 ? 8 : 7} className="py-20 text-center text-slate-400">
                       <ShoppingCart className="w-10 h-10 mx-auto mb-2 text-slate-300" />
                       <div className="font-semibold text-slate-500">Cart is empty</div>
                       <div className="text-[11px] text-slate-400">
@@ -1123,6 +1218,7 @@ export const PosBillingPage: React.FC = () => {
                         <input
                           type="number"
                           step="0.01"
+                          min="0"
                           value={item.unitPrice}
                           onChange={(e) => updateUnitPrice(idx, Number(e.target.value))}
                           className="w-20 text-right font-medium text-slate-800 border border-slate-200 rounded py-0.5 px-1 text-xs"
@@ -1146,8 +1242,23 @@ export const PosBillingPage: React.FC = () => {
                           </span>
                         </td>
                       )}
+                      <td className="py-2.5 px-2 text-right">
+                        <input
+                          type="number"
+                          step="1"
+                          value={item.increasePercentage}
+                          onChange={(e) => updateIncreasePercentage(idx, Number(e.target.value))}
+                          aria-label={`Increase percentage for ${item.productName}`}
+                          className="w-16 text-right font-bold text-indigo-700 bg-indigo-50/40 border border-indigo-200 rounded py-0.5 px-1 text-xs focus:ring-1 focus:ring-indigo-500"
+                        />
+                      </td>
                       <td className="py-2.5 px-3 text-right font-black text-slate-900">
-                        ₹{item.lineTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        <div>₹{item.lineTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+                        {item.increasePercentage !== 0 && (
+                          <div className="text-[9.5px] font-mono font-semibold text-indigo-600">
+                            @ ₹{getEffectiveUnitPrice(item).toFixed(2)}
+                          </div>
+                        )}
                       </td>
                       <td className="py-2.5 px-2 text-center">
                         <button

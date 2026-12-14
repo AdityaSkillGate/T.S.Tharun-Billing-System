@@ -62,13 +62,17 @@ public class GstinApiClient : IGstinApiClient
     private string? ResolveApiKey()
     {
         var fromEnv = Environment.GetEnvironmentVariable("GSTIN_API_KEY");
-        if (!string.IsNullOrWhiteSpace(fromEnv)) return fromEnv.Trim();
+        if (!string.IsNullOrWhiteSpace(fromEnv)) return fromEnv.Trim().Trim('"');
+
+        var fromEnvAlt = Environment.GetEnvironmentVariable("GstinApi__ApiKey")
+            ?? Environment.GetEnvironmentVariable("GstinApiKey");
+        if (!string.IsNullOrWhiteSpace(fromEnvAlt)) return fromEnvAlt.Trim().Trim('"');
 
         var fromConfigFlat = _configuration["GSTIN_API_KEY"];
-        if (!string.IsNullOrWhiteSpace(fromConfigFlat)) return fromConfigFlat.Trim();
+        if (!string.IsNullOrWhiteSpace(fromConfigFlat)) return fromConfigFlat.Trim().Trim('"');
 
         var fromSection = _configuration["GstinApi:ApiKey"];
-        if (!string.IsNullOrWhiteSpace(fromSection)) return fromSection.Trim();
+        if (!string.IsNullOrWhiteSpace(fromSection)) return fromSection.Trim().Trim('"');
 
         return null;
     }
@@ -114,6 +118,11 @@ public class GstinApiClient : IGstinApiClient
             {
                 using var request = new HttpRequestMessage(HttpMethod.Get, relativePath);
                 request.Headers.TryAddWithoutValidation("x-api-key", apiKey);
+                request.Headers.TryAddWithoutValidation("Accept", "application/json");
+                if (!request.Headers.Contains("User-Agent"))
+                {
+                    request.Headers.TryAddWithoutValidation("User-Agent", "AdityaPOS-ERP/1.0");
+                }
 
                 using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseContentRead, cancellationToken);
                 var statusCode = (int)response.StatusCode;
@@ -237,6 +246,11 @@ public class GstinApiClient : IGstinApiClient
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, "/v1/stats");
             request.Headers.TryAddWithoutValidation("x-api-key", apiKey);
+            request.Headers.TryAddWithoutValidation("Accept", "application/json");
+            if (!request.Headers.Contains("User-Agent"))
+            {
+                request.Headers.TryAddWithoutValidation("User-Agent", "AdityaPOS-ERP/1.0");
+            }
 
             using var response = await _httpClient.SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode)

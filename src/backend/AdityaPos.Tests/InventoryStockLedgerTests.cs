@@ -611,4 +611,73 @@ public class InventoryStockLedgerTests
         var forbidResult = await controller.GetStockLevels(_branchUtTnvId);
         Assert.IsType<ForbidResult>(forbidResult);
     }
+
+    [Fact]
+    public async Task CreateStockAdjustment_WithIncludeAndNonIncludeGstSellingPrice_NormalizesVariantSellingPrice()
+    {
+        using var context = CreateDbContext();
+        var inventoryService = new InventoryService(context, _tenantService);
+
+        var (_, variant) = await CreateSampleVariantAsync(context, "Supplier List Primer", "SKU-PRM-01", 100m, 80m);
+
+        // 1. Non-Include GST (18% GST auto-applied): 100 -> 118.00 effective catalog selling price
+        var adjExcl = await inventoryService.CreateStockAdjustmentAsync(new CreateStockAdjustmentRequest
+        {
+            BranchId = _branchTstpSklId,
+            Reason = StockAdjustmentReason.StockCountCorrection,
+            Notes = "Supplier Excl-GST price update",
+            Items = new List<StockAdjustmentItemRequest>
+            {
+                new()
+                {
+                    ProductVariantId = variant.Id,
+                    AdjustmentType = StockAdjustmentType.Increase,
+                    Quantity = 10m,
+                    UnitCost = 85m,
+                    SellingPrice = 100m,
+                    IsSellingPriceGstInclusive = false,
+                    Notes = "Non-Include GST list price"
+                }
+            }
+        }, _userId);
+
+        Assert.Single(adjExcl.Items);
+        Assert.Equal(100m, adjExcl.Items[0].SellingPrice);
+        Assert.False(adjExcl.Items[0].IsSellingPriceGstInclusive);
+        Assert.Equal(118m, adjExcl.Items[0].EffectiveSellingPrice);
+
+        var updatedAfterExcl = await context.ProductVariants.FirstAsync(v => v.Id == variant.Id);
+        Assert.Equal(118m, updatedAfterExcl.SellingPrice);
+        Assert.Equal(85m, updatedAfterExcl.PurchasePrice);
+
+        // 2. Include GST: 236 stays 236.00
+        var adjIncl = await inventoryService.CreateStockAdjustmentAsync(new CreateStockAdjustmentRequest
+        {
+            BranchId = _branchTstpSklId,
+            Reason = StockAdjustmentReason.StockCountCorrection,
+            Notes = "Supplier Incl-GST price update",
+            Items = new List<StockAdjustmentItemRequest>
+            {
+                new()
+                {
+                    ProductVariantId = variant.Id,
+                    AdjustmentType = StockAdjustmentType.Increase,
+                    Quantity = 5m,
+                    UnitCost = 180m,
+                    SellingPrice = 236m,
+                    IsSellingPriceGstInclusive = true,
+                    Notes = "Include GST list price"
+                }
+            }
+        }, _userId);
+
+        Assert.Single(adjIncl.Items);
+        Assert.Equal(236m, adjIncl.Items[0].SellingPrice);
+        Assert.True(adjIncl.Items[0].IsSellingPriceGstInclusive);
+        Assert.Equal(236m, adjIncl.Items[0].EffectiveSellingPrice);
+
+        var updatedAfterIncl = await context.ProductVariants.FirstAsync(v => v.Id == variant.Id);
+        Assert.Equal(236m, updatedAfterIncl.SellingPrice);
+        Assert.Equal(180m, updatedAfterIncl.PurchasePrice);
+    }
 }

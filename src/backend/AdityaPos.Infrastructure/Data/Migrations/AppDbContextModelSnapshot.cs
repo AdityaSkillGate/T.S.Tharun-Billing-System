@@ -2585,7 +2585,14 @@ namespace AdityaPos.Infrastructure.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<decimal?>("EffectiveSellingPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsSellingPriceGstInclusive")
                         .HasColumnType("boolean");
 
                     b.Property<string>("Notes")
@@ -2595,6 +2602,10 @@ namespace AdityaPos.Infrastructure.Data.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal?>("SellingPrice")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 

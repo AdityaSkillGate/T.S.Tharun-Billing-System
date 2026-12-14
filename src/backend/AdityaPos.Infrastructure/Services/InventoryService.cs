@@ -375,6 +375,7 @@ public class InventoryService : IInventoryService, IStockService
             .Include(v => v.Product!)
                 .ThenInclude(p => p.Brand)
             .Include(v => v.Unit)
+            .Include(v => v.TaxRate)
             .Where(v => v.TenantId == tenantId && v.IsActive);
 
         if (categoryId.HasValue && categoryId.Value != Guid.Empty)
@@ -467,6 +468,7 @@ public class InventoryService : IInventoryService, IStockService
                 UnitName = variant.Unit?.Name ?? string.Empty,
                 PurchasePrice = variant.PurchasePrice,
                 SellingPrice = variant.SellingPrice,
+                TaxRatePercentage = variant.TaxRate?.RatePercentage ?? 18.00m,
                 ReorderLevel = variant.ReorderLevel,
                 TotalAvailableStock = totalAvail,
                 TotalCurrentStock = totalCurr,
@@ -763,6 +765,28 @@ public class InventoryService : IInventoryService, IStockService
 
         foreach (var itemReq in request.Items)
         {
+            var variant = await _context.ProductVariants
+                .Include(v => v.TaxRate)
+                .FirstOrDefaultAsync(v => v.Id == itemReq.ProductVariantId, cancellationToken)
+                ?? throw new KeyNotFoundException($"Product variant with ID {itemReq.ProductVariantId} not found.");
+
+            decimal? normalizedEffectiveSellingPrice = null;
+            if (itemReq.SellingPrice.HasValue && itemReq.SellingPrice.Value > 0)
+            {
+                var gstRate = variant.TaxRate?.RatePercentage ?? 18.00m;
+                var rawSelling = Math.Round(itemReq.SellingPrice.Value, 2);
+                normalizedEffectiveSellingPrice = itemReq.IsSellingPriceGstInclusive
+                    ? rawSelling
+                    : Math.Round(rawSelling * (1m + (gstRate / 100m)), 2);
+
+                variant.SellingPrice = normalizedEffectiveSellingPrice.Value;
+            }
+
+            if (itemReq.UnitCost > 0)
+            {
+                variant.PurchasePrice = Math.Round(itemReq.UnitCost, 2);
+            }
+
             var adjItem = new StockAdjustmentItem
             {
                 TenantId = tenantId,
@@ -770,6 +794,11 @@ public class InventoryService : IInventoryService, IStockService
                 AdjustmentType = itemReq.AdjustmentType,
                 Quantity = itemReq.Quantity,
                 UnitCost = itemReq.UnitCost,
+                SellingPrice = itemReq.SellingPrice.HasValue && itemReq.SellingPrice.Value > 0
+                    ? Math.Round(itemReq.SellingPrice.Value, 2)
+                    : null,
+                IsSellingPriceGstInclusive = itemReq.IsSellingPriceGstInclusive,
+                EffectiveSellingPrice = normalizedEffectiveSellingPrice,
                 Notes = itemReq.Notes
             };
             adjustment.Items.Add(adjItem);
@@ -849,6 +878,9 @@ public class InventoryService : IInventoryService, IStockService
                 AdjustmentType = i.AdjustmentType,
                 Quantity = i.Quantity,
                 UnitCost = i.UnitCost,
+                SellingPrice = i.SellingPrice,
+                IsSellingPriceGstInclusive = i.IsSellingPriceGstInclusive,
+                EffectiveSellingPrice = i.EffectiveSellingPrice,
                 Notes = i.Notes
             }).ToList()
         };
@@ -890,6 +922,9 @@ public class InventoryService : IInventoryService, IStockService
                 AdjustmentType = i.AdjustmentType,
                 Quantity = i.Quantity,
                 UnitCost = i.UnitCost,
+                SellingPrice = i.SellingPrice,
+                IsSellingPriceGstInclusive = i.IsSellingPriceGstInclusive,
+                EffectiveSellingPrice = i.EffectiveSellingPrice,
                 Notes = i.Notes
             }).ToList()
         }).ToList();

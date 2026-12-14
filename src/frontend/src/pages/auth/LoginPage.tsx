@@ -17,7 +17,21 @@ export const LoginPage: React.FC = () => {
     try {
       await login(username, password);
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Login failed. Please verify credentials.');
+      const serverMessage = err?.response?.data?.message;
+      const status = err?.response?.status;
+      if (typeof serverMessage === 'string' && serverMessage.trim().length > 0) {
+        setError(serverMessage);
+      } else if (!err?.response) {
+        setError(
+          'Unable to reach the backend API server. Verify the backend service is awake, VITE_API_BASE_URL is configured for the frontend build, and CORS allows this site origin.'
+        );
+      } else if (status === 404 || status === 405) {
+        setError(
+          `Login endpoint not found (HTTP ${status}). Verify VITE_API_BASE_URL points to the Render backend URL and redeploy the frontend.`
+        );
+      } else {
+        setError(`Login failed (HTTP ${status ?? 'unknown'}). Please verify backend deployment logs.`);
+      }
     } finally {
       setIsLoading(false);
     }

@@ -76,6 +76,7 @@ public class ConsolidatedProductStockDto
     public string UnitName { get; set; } = string.Empty;
     public decimal PurchasePrice { get; set; }
     public decimal SellingPrice { get; set; }
+    public decimal TaxRatePercentage { get; set; } = 18.00m;
     public decimal ReorderLevel { get; set; }
     public decimal TotalAvailableStock { get; set; }
     public decimal TotalCurrentStock { get; set; }
@@ -152,6 +153,8 @@ public class StockAdjustmentItemRequest
     public StockAdjustmentType AdjustmentType { get; set; } = StockAdjustmentType.Increase;
     public decimal Quantity { get; set; }
     public decimal UnitCost { get; set; }
+    public decimal? SellingPrice { get; set; }
+    public bool IsSellingPriceGstInclusive { get; set; } = true;
     public string? Notes { get; set; }
 }
 
@@ -178,6 +181,9 @@ public class StockAdjustmentItemDto
     public StockAdjustmentType AdjustmentType { get; set; }
     public decimal Quantity { get; set; }
     public decimal UnitCost { get; set; }
+    public decimal? SellingPrice { get; set; }
+    public bool IsSellingPriceGstInclusive { get; set; } = true;
+    public decimal? EffectiveSellingPrice { get; set; }
     public string? Notes { get; set; }
 }
 

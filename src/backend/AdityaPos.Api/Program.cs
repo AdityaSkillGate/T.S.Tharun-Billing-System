@@ -195,6 +195,8 @@ builder.Services.AddHttpClient<IGstinApiClient, GstinApiClient>(client =>
 {
     client.BaseAddress = new Uri("https://www.gstinapi.in");
     client.Timeout = TimeSpan.FromSeconds(15);
+    client.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "application/json");
+    client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "AdityaPOS-ERP/1.0");
 })
 .ConfigurePrimaryHttpMessageHandler(() =>
 {
@@ -332,7 +334,11 @@ builder.Services.AddSwaggerGen(c =>
 var corsOriginsRaw = Environment.GetEnvironmentVariable("CORS_ALLOWED_ORIGINS");
 var corsOrigins = string.IsNullOrWhiteSpace(corsOriginsRaw)
     ? Array.Empty<string>()
-    : corsOriginsRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    : corsOriginsRaw
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Select(origin => origin.TrimEnd('/'))
+        .Where(origin => !string.IsNullOrWhiteSpace(origin))
+        .ToArray();
 
 builder.Services.AddCors(options =>
 {

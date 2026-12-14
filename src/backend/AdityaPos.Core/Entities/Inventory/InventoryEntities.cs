@@ -80,6 +80,9 @@ public class StockAdjustmentItem : BaseEntity, ITenantScoped
     public StockAdjustmentType AdjustmentType { get; set; } = StockAdjustmentType.Increase;
     public decimal Quantity { get; set; } = 0.00m;
     public decimal UnitCost { get; set; } = 0.00m;
+    public decimal? SellingPrice { get; set; }
+    public bool IsSellingPriceGstInclusive { get; set; } = true;
+    public decimal? EffectiveSellingPrice { get; set; }
     public string? Notes { get; set; }
 
     public StockAdjustment? StockAdjustment { get; set; }

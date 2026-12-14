@@ -10,12 +10,21 @@ import somanyLogo from '../assets/partners/somany.png';
 import havellsLogo from '../assets/partners/Havells_Logo.svg.webp';
 import polyhoseLogo from '../assets/partners/polyhose.png';
 
+export const BRAND_UPI_IDS: Record<BrandKey, string> = {
+  THARUN: 'tmb919750507565@tmb',
+  UNITECH: 't.sermaraj2005-3@okicici',
+};
+
+export function getBrandUpiId(brand?: BrandKey): string {
+  return brand === 'THARUN' ? BRAND_UPI_IDS.THARUN : BRAND_UPI_IDS.UNITECH;
+}
+
 export const OFFICIAL_BANK_DETAILS = {
   bankName: 'Tamil Nadu Mercantile Bank Limited',
   branch: 'SANKARANKOVIL',
   accountNumber: '139539487857565',
   ifsc: 'TMBL0000139',
-  upiId: 't.sermaraj2005-3@okicici',
+  upiId: BRAND_UPI_IDS.UNITECH,
   contactName: 'Sermaraj',
 } as const;
 
@@ -138,6 +147,7 @@ interface BillBankQrSectionProps {
   amount: number;
   docNumber?: string;
   payeeName: string;
+  brand?: BrandKey;
   borderClass?: string;
 }
 
@@ -145,17 +155,20 @@ export const BillBankQrSection: React.FC<BillBankQrSectionProps> = ({
   amount,
   docNumber,
   payeeName,
+  brand,
   borderClass = 'border-slate-800',
 }) => {
   const numericAmount = Math.max(0, Number(amount) || 0);
+  const activeUpiId = getBrandUpiId(brand);
   const upiUri = useMemo(
     () =>
       buildUpiPaymentUri({
+        upiId: activeUpiId,
         payeeName,
         amount: numericAmount,
         docNumber,
       }),
-    [payeeName, numericAmount, docNumber]
+    [activeUpiId, payeeName, numericAmount, docNumber]
   );
 
   return (
@@ -186,7 +199,7 @@ export const BillBankQrSection: React.FC<BillBankQrSectionProps> = ({
             </tr>
             <tr>
               <td className="font-medium pr-2 py-[0.5px] whitespace-nowrap">UPI ID</td>
-              <td className="font-mono font-bold py-[0.5px]">{OFFICIAL_BANK_DETAILS.upiId}</td>
+              <td className="font-mono font-bold py-[0.5px]">{activeUpiId}</td>
             </tr>
           </tbody>
         </table>
@@ -226,8 +239,8 @@ export function printDocumentElement(elementId: string, frameId: string, documen
   iframe.style.position = 'fixed';
   iframe.style.left = '-10000px';
   iframe.style.top = '0';
-  iframe.style.width = '210mm';
-  iframe.style.height = '297mm';
+  iframe.style.width = '190mm';
+  iframe.style.height = '277mm';
   iframe.style.border = 'none';
   iframe.style.opacity = '1';
   iframe.style.pointerEvents = 'none';
@@ -292,7 +305,7 @@ export function printDocumentElement(elementId: string, frameId: string, documen
         <style>
           @page {
             size: A4 portrait;
-            margin: 6mm 8mm;
+            margin: 10mm 10mm;
           }
           * {
             -webkit-print-color-adjust: exact !important;
@@ -303,6 +316,8 @@ export function printDocumentElement(elementId: string, frameId: string, documen
           html, body {
             margin: 0 !important;
             padding: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
             background-color: #ffffff !important;
             color: #0f172a !important;
             visibility: visible !important;
@@ -317,13 +332,16 @@ export function printDocumentElement(elementId: string, frameId: string, documen
           #${elementId} {
             box-shadow: none !important;
             border: none !important;
-            padding: 0 !important;
+            padding: 1.5mm !important;
             margin: 0 auto !important;
-            max-width: 100% !important;
+            max-width: 190mm !important;
             width: 100% !important;
-            min-height: auto !important;
+            min-height: 272mm !important;
             height: auto !important;
+            display: flex !important;
+            flex-direction: column !important;
             border-radius: 0 !important;
+            overflow: hidden !important;
           }
           table { page-break-inside: auto; }
           thead { display: table-header-group; }

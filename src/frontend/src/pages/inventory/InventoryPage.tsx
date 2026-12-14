@@ -80,6 +80,7 @@ interface ConsolidatedProductStock {
   unitName: string;
   purchasePrice: number;
   sellingPrice: number;
+  taxRatePercentage?: number;
   reorderLevel: number;
   totalAvailableStock: number;
   totalCurrentStock: number;
@@ -216,6 +217,8 @@ export const InventoryPage: React.FC = () => {
   const [adjReason, setAdjReason] = useState<number>(2); // 1=Correction, 2=Damaged, 3=Expired, 4=Internal, 5=Other
   const [adjQty, setAdjQty] = useState<number>(1);
   const [adjCost, setAdjCost] = useState<number>(0);
+  const [adjSellingPrice, setAdjSellingPrice] = useState<number>(0);
+  const [adjSellingGstInclusive, setAdjSellingGstInclusive] = useState<boolean>(true);
   const [adjNotes, setAdjNotes] = useState<string>('');
   const [adjError, setAdjError] = useState<string>('');
   const [adjSubmitting, setAdjSubmitting] = useState<boolean>(false);
@@ -326,15 +329,43 @@ export const InventoryPage: React.FC = () => {
   };
 
   const handleOpenAdjustmentModal = (branchId?: string, variantId?: string) => {
+    const matched = variantId
+      ? consolidatedStock.find((s) => s.productVariantId === variantId)
+      : undefined;
     setAdjBranchId(branchId || effectiveBranchId || user?.branches?.[0]?.branchId || '');
     setSelectedVariantId(variantId || '');
     setAdjType(2);
     setAdjReason(2);
     setAdjQty(1);
-    setAdjCost(0);
+    setAdjCost(matched ? matched.purchasePrice : 0);
+    setAdjSellingPrice(matched ? matched.sellingPrice : 0);
+    setAdjSellingGstInclusive(true);
     setAdjNotes('');
     setAdjError('');
     setShowAdjModal(true);
+  };
+
+  const selectedAdjVariant = React.useMemo(
+    () => consolidatedStock.find((s) => s.productVariantId === selectedVariantId) || null,
+    [consolidatedStock, selectedVariantId]
+  );
+
+  const selectedAdjGstRate = selectedAdjVariant?.taxRatePercentage ?? 18;
+  const computedAdjCatalogSellingPrice = React.useMemo(() => {
+    if (!adjSellingPrice || adjSellingPrice <= 0) return 0;
+    return adjSellingGstInclusive
+      ? Math.round(adjSellingPrice * 100) / 100
+      : Math.round(adjSellingPrice * (1 + selectedAdjGstRate / 100) * 100) / 100;
+  }, [adjSellingPrice, adjSellingGstInclusive, selectedAdjGstRate]);
+
+  const handleSelectAdjVariant = (variantId: string) => {
+    setSelectedVariantId(variantId);
+    const matched = consolidatedStock.find((s) => s.productVariantId === variantId);
+    if (matched) {
+      setAdjCost(matched.purchasePrice ?? 0);
+      setAdjSellingPrice(matched.sellingPrice ?? 0);
+      setAdjSellingGstInclusive(true);
+    }
   };
 
   const handleCreateAdjustment = async (e: React.FormEvent) => {
@@ -375,6 +406,8 @@ export const InventoryPage: React.FC = () => {
             adjustmentType: adjType,
             quantity: Number(adjQty),
             unitCost: Number(adjCost),
+            sellingPrice: Number(adjSellingPrice) > 0 ? Number(adjSellingPrice) : null,
+            isSellingPriceGstInclusive: adjSellingGstInclusive,
             notes: adjNotes,
           },
         ],
@@ -1402,7 +1435,7 @@ export const InventoryPage: React.FC = () => {
                 <label className="block text-slate-700 font-semibold mb-1">Select Product Variant *</label>
                 <select
                   value={selectedVariantId}
-                  onChange={(e) => setSelectedVariantId(e.target.value)}
+                  onChange={(e) => handleSelectAdjVariant(e.target.value)}
                   required
                   className="w-full border border-slate-300 rounded-lg p-2 focus:ring-1 focus:ring-indigo-500"
                 >
@@ -1458,15 +1491,74 @@ export const InventoryPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-700 font-semibold mb-1">Unit Cost (₹)</label>
+                  <label className="block text-slate-700 font-semibold mb-1">Unit Cost / Purchase (₹)</label>
                   <input
                     type="number"
                     step="0.01"
+                    min="0"
                     value={adjCost}
                     onChange={(e) => setAdjCost(Number(e.target.value))}
                     className="w-full border border-slate-300 rounded-lg p-2"
                   />
                 </div>
+              </div>
+
+              {/* Selling Price & Include / Non-Include GST Toggle */}
+              <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-slate-700 font-semibold">
+                    Supplier List / Selling Price (₹)
+                  </label>
+                  <div
+                    className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 text-[11px] font-semibold"
+                    role="group"
+                    aria-label="Selling Price GST Mode"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setAdjSellingGstInclusive(true)}
+                      className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                        adjSellingGstInclusive
+                          ? 'bg-indigo-600 text-white shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Include GST
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAdjSellingGstInclusive(false)}
+                      className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                        !adjSellingGstInclusive
+                          ? 'bg-emerald-600 text-white shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Non-Include GST
+                    </button>
+                  </div>
+                </div>
+
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={adjSellingPrice}
+                  onChange={(e) => setAdjSellingPrice(Number(e.target.value))}
+                  placeholder="Enter supplier selling price"
+                  className="w-full border border-slate-300 bg-white rounded-lg p-2 font-mono font-semibold text-slate-900 focus:ring-1 focus:ring-indigo-500"
+                />
+
+                {adjSellingPrice > 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-600 pt-0.5">
+                    <span>
+                      GST {selectedAdjGstRate}% ({adjSellingGstInclusive ? 'Already included' : 'Added on save'}):
+                    </span>
+                    <span className="font-mono font-bold text-indigo-700">
+                      Catalog Selling Price (Incl. GST): ₹{computedAdjCatalogSellingPrice.toFixed(2)}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div>
@@ -1612,7 +1704,7 @@ export const InventoryPage: React.FC = () => {
                 <label className="block text-slate-700 font-semibold mb-1">Product Variant *</label>
                 <select
                   value={selectedVariantId}
-                  onChange={(e) => setSelectedVariantId(e.target.value)}
+                  onChange={(e) => handleSelectAdjVariant(e.target.value)}
                   required
                   className="w-full border border-slate-300 rounded-lg p-2 focus:ring-1 focus:ring-indigo-500"
                 >

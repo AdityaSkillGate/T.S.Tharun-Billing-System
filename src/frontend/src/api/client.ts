@@ -1,20 +1,34 @@
 import axios from 'axios';
 
-const rawApiBase = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/+$/, '');
+function normalizeApiRoot(rawValue?: string): string {
+  const trimmed = (rawValue || '').trim().replace(/\/+$/, '');
+  if (!trimmed) {
+    return '';
+  }
+
+  // If deployed env var omitted scheme (e.g. "my-api.onrender.com"), default to HTTPS instead of making a relative URL
+  if (!trimmed.startsWith('/') && !/^https?:\/\//i.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+
+  return trimmed;
+}
+
+const normalizedConfiguredBase = normalizeApiRoot(import.meta.env.VITE_API_BASE_URL);
+const rawApiBase = normalizedConfiguredBase || '/api/v1';
 const apiBasePrefix = rawApiBase.endsWith('/api/v1') ? rawApiBase : `${rawApiBase}/api/v1`;
 
 // 10-minute keep-alive interval (safely below Render free tier's 15-minute sleep threshold)
 export const KEEP_ALIVE_INTERVAL_MS = 10 * 60 * 1000;
 
 export function getHealthEndpointUrl(): string {
-  const configuredBase = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
-  if (!configuredBase) {
+  if (!normalizedConfiguredBase) {
     return '/health';
   }
 
-  const rootBase = configuredBase.endsWith('/api/v1')
-    ? configuredBase.slice(0, -'/api/v1'.length)
-    : configuredBase;
+  const rootBase = normalizedConfiguredBase.endsWith('/api/v1')
+    ? normalizedConfiguredBase.slice(0, -'/api/v1'.length)
+    : normalizedConfiguredBase;
 
   return `${rootBase}/health`;
 }

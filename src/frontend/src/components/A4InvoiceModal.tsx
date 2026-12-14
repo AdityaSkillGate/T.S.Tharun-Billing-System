@@ -278,10 +278,16 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
     hour12: true,
   });
 
-  const fillerCount = items.length < 6 ? 6 - items.length : 0;
+  const branchAddressSummary = [
+    address,
+    city,
+    state ? `${state}${pincode ? ` - ${pincode}` : ''}` : pincode,
+  ]
+    .filter(Boolean)
+    .join(', ');
 
   return (
-    <div id="a4-modal-root" className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+    <div id="a4-modal-root" className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-[60] flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
       <style data-modal-print-style="true">
         {`
           @media print {
@@ -322,12 +328,16 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
             #a4-invoice-print-area {
               position: static !important;
               width: 100% !important;
-              max-width: 100% !important;
+              max-width: 190mm !important;
+              min-height: 272mm !important;
               margin: 0 auto !important;
-              padding: 0 !important;
+              padding: 1.5mm !important;
               border: none !important;
               box-shadow: none !important;
               border-radius: 0 !important;
+              display: flex !important;
+              flex-direction: column !important;
+              overflow: hidden !important;
             }
             table { page-break-inside: auto; }
             thead { display: table-header-group; }
@@ -338,7 +348,7 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
             }
             @page {
               size: A4 portrait;
-              margin: 6mm 8mm;
+              margin: 10mm 10mm;
             }
           }
         `}
@@ -396,65 +406,114 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
 
         {/* Scrollable A4 Document View Area */}
         <div className="flex-1 overflow-auto p-4 sm:p-6 bg-slate-100/80">
-          {/* Compact A4 Sheet Container */}
+          {/* Compact Full-Page A4 Sheet Container */}
           <div
             id="a4-invoice-print-area"
-            className={`w-[210mm] mx-auto h-fit bg-white p-[7mm] shadow-xl border border-slate-300 text-[10px] leading-tight font-sans ${themeText}`}
+            className={`w-[210mm] max-w-full min-h-[272mm] mx-auto flex flex-col bg-white p-[7mm] shadow-xl border border-slate-300 text-[10px] leading-tight font-sans ${themeText}`}
           >
             {!gstin && isTaxInvoice && (
-              <div className="mb-2 p-2 bg-amber-50 border border-amber-300 rounded text-amber-900 text-[10px] font-medium">
+              <div className="mb-2 p-2 bg-amber-50 border border-amber-300 rounded text-amber-900 text-[10px] font-medium shrink-0">
                 <strong>Notice:</strong> GSTIN is not configured for this branch/company. Please update Master Settings.
               </div>
             )}
 
-            {/* Compact Seller Header (Gogst-inspired open top bar) */}
-            <div className="flex items-start justify-between gap-3 pb-1.5">
-              <div className="flex items-start gap-2.5 min-w-0">
-                <BrandLogo
-                  companyCode={invoice.companyCode}
-                  companyName={displayCompanyName}
-                  branchCode={invoice.branchCode}
-                  gstin={gstin}
-                  size="md"
-                />
-                <div className="min-w-0">
-                  <BillCompanyWordmark brand={brandKey} />
-                  <div className="text-[9.5px] leading-[1.25] mt-0.5 text-slate-700">
-                    <span className="font-semibold">{branchName}{invoice.branchCode ? ` (${invoice.branchCode})` : ''}</span>
-                    {(address || city) && (
-                      <span>
-                        {' · '}
-                        {[address, city, state ? `${state}${pincode ? ` - ${pincode}` : ''}` : pincode].filter(Boolean).join(', ')}
+            {/* Seller Header: Centered Logo & 3-Line Tamil Lockup for T.S. Tharun Paints; Left-Aligned for UniTech */}
+            {brandKey === 'THARUN' ? (
+              <div className="grid grid-cols-12 items-start gap-2 pb-1.5 shrink-0">
+                <div className="col-span-3 text-[9px] leading-[1.3] pt-0.5 text-slate-600">
+                  <div className="font-bold text-slate-800 uppercase tracking-tight">
+                    {branchName || 'T.S. Tharun Paints'}
+                  </div>
+                  {invoice.branchCode && (
+                    <div className="font-mono text-[8.5px] font-semibold text-indigo-700">
+                      Branch: {invoice.branchCode}
+                    </div>
+                  )}
+                </div>
+
+                <div className="col-span-6 flex flex-col items-center text-center min-w-0">
+                  <div className="flex items-center justify-center gap-2.5">
+                    <BrandLogo
+                      companyCode={invoice.companyCode}
+                      companyName={displayCompanyName}
+                      branchCode={invoice.branchCode}
+                      gstin={gstin}
+                      size="md"
+                    />
+                    <BillCompanyWordmark brand={brandKey} centered />
+                  </div>
+                  {branchAddressSummary && (
+                    <div className="text-[9px] leading-[1.25] mt-1 text-slate-700 text-center">
+                      {branchAddressSummary}
+                    </div>
+                  )}
+                </div>
+
+                <div className={`col-span-3 text-right text-[9px] leading-[1.3] pt-0.5 min-w-0 ${themeText}`}>
+                  <div>
+                    <span className={themeMutedText}>Name : </span>
+                    <strong className="font-bold">{OFFICIAL_BANK_DETAILS.contactName}</strong>
+                  </div>
+                  {phone && (
+                    <div>
+                      <span className={themeMutedText}>Phone : </span>
+                      <strong className="font-semibold">{phone}</strong>
+                    </div>
+                  )}
+                  {email && (
+                    <div className="break-all">
+                      <span className={themeMutedText}>Email : </span>
+                      <strong className="font-medium">{email}</strong>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-start justify-between gap-2 pb-1.5 shrink-0">
+                <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                  <BrandLogo
+                    companyCode={invoice.companyCode}
+                    companyName={displayCompanyName}
+                    branchCode={invoice.branchCode}
+                    gstin={gstin}
+                    size="md"
+                  />
+                  <div className="min-w-0">
+                    <BillCompanyWordmark brand={brandKey} />
+                    <div className="text-[9px] leading-[1.25] mt-0.5 text-slate-700 break-words">
+                      <span className="font-semibold">
+                        {branchName}{invoice.branchCode ? ` (${invoice.branchCode})` : ''}
                       </span>
-                    )}
+                      {branchAddressSummary && <span>{' · '}{branchAddressSummary}</span>}
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div className={`text-right text-[9.5px] leading-[1.3] shrink-0 ${themeText}`}>
-                <div>
-                  <span className={themeMutedText}>Name : </span>
-                  <strong className="font-bold">{OFFICIAL_BANK_DETAILS.contactName}</strong>
+                <div className={`text-right text-[9px] leading-[1.3] shrink-0 max-w-[36%] ${themeText}`}>
+                  <div>
+                    <span className={themeMutedText}>Name : </span>
+                    <strong className="font-bold">{OFFICIAL_BANK_DETAILS.contactName}</strong>
+                  </div>
+                  {phone && (
+                    <div>
+                      <span className={themeMutedText}>Phone : </span>
+                      <strong className="font-semibold">{phone}</strong>
+                    </div>
+                  )}
+                  {email && (
+                    <div className="break-all">
+                      <span className={themeMutedText}>Email : </span>
+                      <strong className="font-medium">{email}</strong>
+                    </div>
+                  )}
                 </div>
-                {phone && (
-                  <div>
-                    <span className={themeMutedText}>Phone : </span>
-                    <strong className="font-semibold">{phone}</strong>
-                  </div>
-                )}
-                {email && (
-                  <div>
-                    <span className={themeMutedText}>Email : </span>
-                    <strong className="font-medium">{email}</strong>
-                  </div>
-                )}
               </div>
-            </div>
+            )}
 
-            {/* Main Boxed Document Frame */}
-            <div className={`border ${borderClass} ${divideClass} divide-y`}>
+            {/* Main Boxed Document Frame (stretches full printable height with extra space in center items table) */}
+            <div className={`flex-1 flex flex-col border ${borderClass} ${divideClass} divide-y`}>
               {/* GSTIN / Document Title / Copy Bar */}
-              <div className="grid grid-cols-12 items-center px-2 py-1 bg-slate-100">
+              <div className="grid grid-cols-12 items-center px-2 py-1 bg-slate-100 shrink-0">
                 <div className="col-span-4 text-[9.5px] font-bold">
                   {isTaxInvoice ? (
                     <>
@@ -475,7 +534,7 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
               </div>
 
               {/* Customer Detail & Invoice Metadata Grid */}
-              <div className={`grid grid-cols-12 ${divideClass} divide-x text-[9.5px] leading-[1.25]`}>
+              <div className={`grid grid-cols-12 ${divideClass} divide-x text-[9.5px] leading-[1.25] shrink-0`}>
                 {/* Left: Customer Detail */}
                 <div className="col-span-7 px-2 py-1.5">
                   <div className={`text-[8.5px] font-bold uppercase tracking-wider border-b pb-0.5 mb-1 ${borderClass} ${themeMutedText}`}>
@@ -494,14 +553,17 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
                       </span>
                     </div>
                     <div className="flex">
-                      <span className={`w-16 shrink-0 font-medium ${themeMutedText}`}>Address</span>
-                      <span className="leading-snug">
+                      <span className={`w-16 shrink-0 font-medium ${themeMutedText}`}>Billing Addr</span>
+                      <span className="leading-snug break-words">
                         {invoice.customerBillingAddress || invoice.customerAddress || 'Local Over-the-counter sale'}
-                        {invoice.customerDeliveryAddress &&
-                          invoice.customerDeliveryAddress.trim().toLowerCase() !==
-                            (invoice.customerBillingAddress || invoice.customerAddress || '').trim().toLowerCase() && (
-                            <span> · Del: {invoice.customerDeliveryAddress}</span>
-                          )}
+                      </span>
+                    </div>
+                    <div className="flex border-t border-slate-300 pt-0.5 mt-0.5">
+                      <span className={`w-16 shrink-0 font-medium ${themeMutedText}`}>Delivery To</span>
+                      <span className="leading-snug font-semibold break-words">
+                        {invoice.customerDeliveryAddress?.trim()
+                          ? invoice.customerDeliveryAddress
+                          : (invoice.customerBillingAddress || invoice.customerAddress || 'Same as Billing / Counter Pickup')}
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-x-4">
@@ -556,9 +618,9 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
                 </div>
               </div>
 
-              {/* Compact Items Table (Fits 12-15+ Items on Single Page) */}
-              <div>
-                <table className="w-full border-collapse text-[9px] leading-[1.2]">
+              {/* Items Table: absorbs leftover A4 vertical height in center between items and Total row */}
+              <div className="flex-1 flex flex-col min-h-[75mm]">
+                <table className="w-full border-collapse text-[8.75px] leading-[1.2] flex-1" style={{ height: '100%' }}>
                   <thead>
                     <tr className={`bg-slate-100 text-slate-900 font-bold border-b ${borderClass}`}>
                       <th rowSpan={isTaxInvoice ? 2 : 1} className={`py-1 px-1 text-center w-6 border-r ${borderClass}`}>Sr.</th>
@@ -630,6 +692,7 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
                       return (
                         <tr
                           key={item.id || idx}
+                          style={{ height: '1px' }}
                           className={`divide-x divide-slate-300 align-middle ${
                             isFullyReturned ? 'bg-rose-50/40 text-rose-800' : ''
                           }`}
@@ -691,34 +754,36 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
                       );
                     })}
 
-                    {/* Light filler rows only for small bills (< 6 items) so visual balance matches Gogst sample */}
-                    {Array.from({ length: fillerCount }).map((_, fIdx) => (
-                      <tr key={`fill-${fIdx}`} className="divide-x divide-slate-300 h-[18px] text-transparent select-none">
-                        <td className="py-0.5 px-1">&nbsp;</td>
-                        <td className="py-0.5 px-1.5">&nbsp;</td>
-                        <td className="py-0.5 px-1">&nbsp;</td>
-                        <td className="py-0.5 px-1">&nbsp;</td>
-                        <td className="py-0.5 px-1">&nbsp;</td>
-                        <td className="py-0.5 px-1">&nbsp;</td>
-                        {hasAnyItemDiscount && <td className="py-0.5 px-1">&nbsp;</td>}
-                        {isTaxInvoice && <td className="py-0.5 px-1">&nbsp;</td>}
-                        {isTaxInvoice && !isInterState && (
-                          <>
-                            <td className="py-0.5 px-1">&nbsp;</td>
-                            <td className="py-0.5 px-1">&nbsp;</td>
-                            <td className="py-0.5 px-1">&nbsp;</td>
-                            <td className="py-0.5 px-1">&nbsp;</td>
-                          </>
-                        )}
-                        {isTaxInvoice && isInterState && (
-                          <>
-                            <td className="py-0.5 px-1">&nbsp;</td>
-                            <td className="py-0.5 px-1">&nbsp;</td>
-                          </>
-                        )}
-                        <td className="py-0.5 px-1.5">&nbsp;</td>
-                      </tr>
-                    ))}
+                    {/* Expandable center space filler so Total & Footer stay pinned to bottom of A4 sheet */}
+                    <tr
+                      className="divide-x divide-slate-300 text-transparent select-none"
+                      style={{ height: '100%' }}
+                      aria-hidden="true"
+                    >
+                      <td className="py-1 px-1">&nbsp;</td>
+                      <td className="py-1 px-1.5">&nbsp;</td>
+                      <td className="py-1 px-1">&nbsp;</td>
+                      <td className="py-1 px-1">&nbsp;</td>
+                      <td className="py-1 px-1">&nbsp;</td>
+                      <td className="py-1 px-1">&nbsp;</td>
+                      {hasAnyItemDiscount && <td className="py-1 px-1">&nbsp;</td>}
+                      {isTaxInvoice && <td className="py-1 px-1">&nbsp;</td>}
+                      {isTaxInvoice && !isInterState && (
+                        <>
+                          <td className="py-1 px-1">&nbsp;</td>
+                          <td className="py-1 px-1">&nbsp;</td>
+                          <td className="py-1 px-1">&nbsp;</td>
+                          <td className="py-1 px-1">&nbsp;</td>
+                        </>
+                      )}
+                      {isTaxInvoice && isInterState && (
+                        <>
+                          <td className="py-1 px-1">&nbsp;</td>
+                          <td className="py-1 px-1">&nbsp;</td>
+                        </>
+                      )}
+                      <td className="py-1 px-1.5">&nbsp;</td>
+                    </tr>
                   </tbody>
 
                   <tfoot>
@@ -762,7 +827,7 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
               </div>
 
               {/* Bottom 2-Column Block: Words + Bank Details & UPI QR + Terms | Totals + Signatory */}
-              <div className={`grid grid-cols-12 ${divideClass} divide-x avoid-break`}>
+              <div className={`grid grid-cols-12 ${divideClass} divide-x avoid-break shrink-0`}>
                 {/* Left 7 Cols */}
                 <div className={`col-span-7 ${divideClass} divide-y flex flex-col justify-between`}>
                   <div className="px-2 py-1">
@@ -774,11 +839,12 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
                     </div>
                   </div>
 
-                  {/* Official TMB Bank Details & Dynamic UPI QR */}
+                  {/* Official TMB Bank Details & Brand-Specific Dynamic UPI QR */}
                   <BillBankQrSection
                     amount={invoice.grandTotal}
                     docNumber={invoice.invoiceNumber}
                     payeeName={displayCompanyName}
+                    brand={brandKey}
                     borderClass={borderClass}
                   />
 

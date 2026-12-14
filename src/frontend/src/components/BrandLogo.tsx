@@ -66,12 +66,16 @@ export function formatBillCompanyName(
 
 /**
  * Storefront-faithful bill wordmark:
- * - T.S. Tharun Paints: royal-blue "T.S.தருண்" on top with multicolored "பெயிண்ட்ஸ்" aligned right underneath.
+ * - T.S. Tharun Paints:
+ *   Line 1: royal-blue "T.S. தருண்"
+ *   Line 2: multicolored "பெயிண்ட்ஸ்" starting directly under "ண்" at the end of Line 1
+ *   Line 3: centered "எலக்ட்ரிக்கல்ஸ் & ஹார்டுவேர்ஸ்"
  * - UniTech: red serif "UniTech" (red color applies ONLY to UniTech's name, not the full bill).
  */
 export const BillCompanyWordmark: React.FC<{
   brand: BrandKey;
-}> = ({ brand }) => {
+  centered?: boolean;
+}> = ({ brand, centered = false }) => {
   if (brand === 'UNITECH') {
     return (
       <div
@@ -88,23 +92,37 @@ export const BillCompanyWordmark: React.FC<{
 
   return (
     <div
-      className="inline-flex flex-col leading-none select-none"
+      className={`inline-grid grid-cols-[auto_auto] leading-none select-none ${
+        centered ? 'justify-items-start' : 'justify-items-start'
+      }`}
       style={{
         fontFamily: "Georgia, 'Times New Roman', 'Nirmala UI', 'Latha', 'Noto Serif Tamil', serif",
       }}
     >
       <div
-        className="text-[22px] sm:text-[24px] font-black tracking-tight leading-tight"
+        className="col-start-1 row-start-1 justify-self-end text-[20px] sm:text-[22px] font-black tracking-tight leading-tight whitespace-nowrap"
         style={{ color: '#1B4796' }}
       >
-        T.S.தருண்
+        T.S. தரு
       </div>
-      <div className="flex justify-end pr-0.5 -mt-0.5 text-[14px] sm:text-[15px] font-extrabold tracking-normal leading-tight">
+      <div
+        className="col-start-2 row-start-1 justify-self-start text-[20px] sm:text-[22px] font-black tracking-tight leading-tight whitespace-nowrap"
+        style={{ color: '#1B4796' }}
+      >
+        ண்
+      </div>
+      <div className="col-start-2 row-start-2 justify-self-start -mt-0.5 text-[13px] sm:text-[14px] font-extrabold tracking-normal leading-tight whitespace-nowrap">
         <span style={{ color: '#D62828' }}>பெ</span>
         <span style={{ color: '#136F3A' }}>யி</span>
         <span style={{ color: '#D63384' }}>ண்</span>
         <span style={{ color: '#1D56A5' }}>ட்</span>
         <span style={{ color: '#136F3A' }}>ஸ்</span>
+      </div>
+      <div
+        className="col-span-2 row-start-3 justify-self-center text-[10px] sm:text-[10.5px] font-bold tracking-tight leading-tight mt-0.5 text-center whitespace-nowrap"
+        style={{ color: '#1B4796' }}
+      >
+        எலக்ட்ரிக்கல்ஸ் &amp; ஹார்டுவேர்ஸ்
       </div>
     </div>
   );

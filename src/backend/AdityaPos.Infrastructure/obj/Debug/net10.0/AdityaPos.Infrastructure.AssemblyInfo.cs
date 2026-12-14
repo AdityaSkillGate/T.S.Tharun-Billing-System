@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("AdityaPos.Infrastructure")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c85420985a5634ec479e664012dc2a8aed7dccf5")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+e60f1295140161c20ab98896d1854612b17e22a4")]
 [assembly: System.Reflection.AssemblyProductAttribute("AdityaPos.Infrastructure")]
 [assembly: System.Reflection.AssemblyTitleAttribute("AdityaPos.Infrastructure")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
