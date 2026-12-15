@@ -1,13 +1,11 @@
-cat << 'EOF' > .gitignore
 # Secrets & Environment Variables (Keep .env.example, ignore .env)
 .env
 .env.*
 !.env.example
 **/appsettings.Development.json
-**/appsettings.Production.json
 
-# Local Database & Runtime Data
-data/
+# Local Database & Runtime Data (root-scoped so C# Infrastructure/Data/ is never ignored)
+/data/
 *.db
 *.sqlite
 *.sql.gz
@@ -21,6 +19,7 @@ data/
 *.suo
 *.cache
 TestResults/
+.dotnet_cli/
 
 # Node / React Frontend Artifacts
 node_modules/
@@ -48,4 +47,3 @@ skills-lock.json
 .DS_Store
 Thumbs.db
 *.log
-EOF

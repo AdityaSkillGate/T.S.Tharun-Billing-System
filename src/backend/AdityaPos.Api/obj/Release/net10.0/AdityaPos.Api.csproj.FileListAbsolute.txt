@@ -142,3 +142,4 @@ C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Api\obj\Releas
 C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Api\obj\Release\net10.0\AdityaPos.Api.pdb
 C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Api\obj\Release\net10.0\AdityaPos.Api.genruntimeconfig.cache
 C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Api\obj\Release\net10.0\ref\AdityaPos.Api.dll
+C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Api\bin\Release\net10.0\AdityaPos.Api.exe

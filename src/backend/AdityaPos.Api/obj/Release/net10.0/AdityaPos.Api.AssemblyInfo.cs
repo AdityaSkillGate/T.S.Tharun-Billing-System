@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("AdityaPos.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c85420985a5634ec479e664012dc2a8aed7dccf5")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+371584f97be17e61cba8af0b9708055cd5b9f4e7")]
 [assembly: System.Reflection.AssemblyProductAttribute("AdityaPos.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("AdityaPos.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
