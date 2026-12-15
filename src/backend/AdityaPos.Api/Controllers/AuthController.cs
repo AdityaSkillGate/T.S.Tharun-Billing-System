@@ -91,10 +91,20 @@ public class AuthController : ControllerBase
         user.LastLoginAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();
 
+        Guid? effectiveTenantId = user.TenantId;
         string? tenantName = null;
-        if (user.TenantId.HasValue)
+        if (!effectiveTenantId.HasValue && user.IsSuperAdmin)
         {
-            var tenant = await _context.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Id == user.TenantId.Value);
+            var defaultTenant = await _context.Tenants.IgnoreQueryFilters()
+                .Where(t => t.IsActive && !t.IsDeleted)
+                .OrderByDescending(t => t.Code == "TSTP")
+                .FirstOrDefaultAsync();
+            effectiveTenantId = defaultTenant?.Id;
+            tenantName = defaultTenant?.Name;
+        }
+        else if (effectiveTenantId.HasValue)
+        {
+            var tenant = await _context.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Id == effectiveTenantId.Value);
             tenantName = tenant?.Name;
         }
 
@@ -123,6 +133,25 @@ public class AuthController : ControllerBase
                 };
             }).ToList();
         }
+        else if (user.IsSuperAdmin && effectiveTenantId.HasValue)
+        {
+            var branches = await _context.Branches.IgnoreQueryFilters()
+                .Include(b => b.Company)
+                .Where(b => b.TenantId == effectiveTenantId.Value && b.IsActive && !b.IsDeleted)
+                .OrderBy(b => b.BranchCode)
+                .ToListAsync();
+
+            branchAccessDtos = branches.Select((br, idx) => new BranchAccessDto
+            {
+                BranchId = br.Id,
+                BranchName = br.Name,
+                BranchCode = br.BranchCode,
+                CompanyId = br.CompanyId,
+                CompanyName = br.Company?.TradeName ?? br.Company?.LegalName ?? "",
+                CompanyGstin = br.Company?.GSTIN ?? "",
+                IsDefault = br.BranchCode == "TSTP-SKL" || idx == 0
+            }).ToList();
+        }
 
         return Ok(new LoginResponse
         {
@@ -132,7 +161,7 @@ public class AuthController : ControllerBase
             User = new UserDto
             {
                 Id = user.Id,
-                TenantId = user.TenantId,
+                TenantId = effectiveTenantId,
                 TenantName = tenantName,
                 Username = user.Username,
                 Email = user.Email,
@@ -165,10 +194,20 @@ public class AuthController : ControllerBase
             return NotFound();
         }
 
+        Guid? effectiveTenantId = user.TenantId;
         string? tenantName = null;
-        if (user.TenantId.HasValue)
+        if (!effectiveTenantId.HasValue && user.IsSuperAdmin)
         {
-            var tenant = await _context.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Id == user.TenantId.Value);
+            var defaultTenant = await _context.Tenants.IgnoreQueryFilters()
+                .Where(t => t.IsActive && !t.IsDeleted)
+                .OrderByDescending(t => t.Code == "TSTP")
+                .FirstOrDefaultAsync();
+            effectiveTenantId = defaultTenant?.Id;
+            tenantName = defaultTenant?.Name;
+        }
+        else if (effectiveTenantId.HasValue)
+        {
+            var tenant = await _context.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Id == effectiveTenantId.Value);
             tenantName = tenant?.Name;
         }
 
@@ -197,11 +236,30 @@ public class AuthController : ControllerBase
                 };
             }).ToList();
         }
+        else if (user.IsSuperAdmin && effectiveTenantId.HasValue)
+        {
+            var branches = await _context.Branches.IgnoreQueryFilters()
+                .Include(b => b.Company)
+                .Where(b => b.TenantId == effectiveTenantId.Value && b.IsActive && !b.IsDeleted)
+                .OrderBy(b => b.BranchCode)
+                .ToListAsync();
+
+            branchAccessDtos = branches.Select((br, idx) => new BranchAccessDto
+            {
+                BranchId = br.Id,
+                BranchName = br.Name,
+                BranchCode = br.BranchCode,
+                CompanyId = br.CompanyId,
+                CompanyName = br.Company?.TradeName ?? br.Company?.LegalName ?? "",
+                CompanyGstin = br.Company?.GSTIN ?? "",
+                IsDefault = br.BranchCode == "TSTP-SKL" || idx == 0
+            }).ToList();
+        }
 
         return Ok(new UserDto
         {
             Id = user.Id,
-            TenantId = user.TenantId,
+            TenantId = effectiveTenantId,
             TenantName = tenantName,
             Username = user.Username,
             Email = user.Email,

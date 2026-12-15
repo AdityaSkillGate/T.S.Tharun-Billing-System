@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import {
   X,
   ShieldCheck,
@@ -39,6 +40,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
   branchId,
   companyName,
 }) => {
+  const { user } = useAuth();
   const isEditing = Boolean(initialCustomer?.id);
 
   const [name, setName] = useState('');
@@ -217,8 +219,11 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
 
     setIsSaving(true);
     try {
+      const resolvedBilling = billingAddress.trim() || registeredAddress.trim() || null;
+      const resolvedDelivery = deliveryAddress.trim() || resolvedBilling;
       const payload = {
-        companyId: companyId || initialCustomer?.companyId || null,
+        // Centralized customer master across all branches & companies (null = shared tenant directory)
+        companyId: initialCustomer?.companyId ?? null,
         name: name.trim(),
         legalName: legalName.trim() || null,
         tradeName: tradeName.trim() || null,
@@ -228,9 +233,9 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
         email: email.trim() || null,
         gstin: normalizedGstin || null,
         registeredAddress: registeredAddress.trim() || null,
-        address: billingAddress.trim() || registeredAddress.trim() || null,
+        address: resolvedBilling,
         billingAddress: billingAddress.trim() || null,
-        deliveryAddress: deliveryAddress.trim() || null,
+        deliveryAddress: resolvedDelivery,
         district: district.trim() || null,
         city: city.trim() || null,
         state: stateName.trim() || null,
@@ -390,7 +395,7 @@ export const CustomerFormModal: React.FC<CustomerFormModalProps> = ({
                     )}
                   </div>
                   <div className="flex items-center space-x-3 text-[10px] text-slate-600 font-mono">
-                    {verificationResult.creditsRemaining !== null && verificationResult.creditsRemaining !== undefined && (
+                    {user?.isSuperAdmin && verificationResult.creditsRemaining !== null && verificationResult.creditsRemaining !== undefined && (
                       <span>Credits left: <strong>{verificationResult.creditsRemaining}</strong></span>
                     )}
                     {verificationResult.responseTimeMs !== null && verificationResult.responseTimeMs !== undefined && (

@@ -119,6 +119,10 @@ public class CustomersController : ControllerBase
         try
         {
             var result = await _gstinService.VerifyGstinAsync(request, userId, cancellationToken);
+            if (!_currentUserService.IsSuperAdmin)
+            {
+                result.CreditsRemaining = null;
+            }
             var httpStatus = result.HttpStatusCode is >= 200 and < 600 ? result.HttpStatusCode : StatusCodes.Status200OK;
             return StatusCode(httpStatus, result);
         }
@@ -141,6 +145,9 @@ public class CustomersController : ControllerBase
         [FromQuery] bool includeUsageStats = false,
         CancellationToken cancellationToken = default)
     {
+        if (!_currentUserService.IsSuperAdmin)
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Developer Super Admin authorization is required to view GSTIN API credit diagnostics." });
+
         if (_gstinService == null)
             return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = "GSTIN verification service is not registered." });
 
@@ -164,6 +171,9 @@ public class CustomersController : ControllerBase
         [FromBody] UpdateGstinIntegrationSettingsRequest request,
         CancellationToken cancellationToken = default)
     {
+        if (!_currentUserService.IsSuperAdmin)
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Developer Super Admin authorization is required to modify GSTIN API settings." });
+
         if (_gstinService == null)
             return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = "GSTIN verification service is not registered." });
 
@@ -202,6 +212,10 @@ public class CustomersController : ControllerBase
         try
         {
             var history = await _gstinService.GetCustomerVerificationHistoryAsync(id, companyId, userId, cancellationToken);
+            if (!_currentUserService.IsSuperAdmin)
+            {
+                foreach (var h in history) h.CreditsRemaining = null;
+            }
             return Ok(history);
         }
         catch (UnauthorizedAccessException ex)
@@ -231,6 +245,10 @@ public class CustomersController : ControllerBase
         try
         {
             var history = await _gstinService.GetCompanyVerificationHistoryAsync(companyId, gstin, userId, limit, cancellationToken);
+            if (!_currentUserService.IsSuperAdmin)
+            {
+                foreach (var h in history) h.CreditsRemaining = null;
+            }
             return Ok(history);
         }
         catch (UnauthorizedAccessException ex)

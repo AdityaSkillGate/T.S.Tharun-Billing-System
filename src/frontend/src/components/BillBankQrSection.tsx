@@ -4,11 +4,14 @@ import { BrandKey } from './BrandLogo';
 import asianPaintsLogo from '../assets/partners/asian-paints.jpeg';
 import fosrocLogo from '../assets/partners/FOSROC.png';
 import mykLogo from '../assets/partners/MYK.jpeg';
-import mykArmentLogo from '../assets/partners/MYK-Arment.png';
 import ccpCeraChemLogo from '../assets/partners/CCP-cera-chem.jpeg';
 import somanyLogo from '../assets/partners/somany.png';
-import havellsLogo from '../assets/partners/Havells_Logo.svg.webp';
 import polyhoseLogo from '../assets/partners/polyhose.png';
+import greeLogo from '../assets/partners/GREE.png';
+import keiLogo from '../assets/partners/kei-wires&cables.png';
+import vGuardLogo from '../assets/partners/v-gaurd.png';
+import avLightLogo from '../assets/partners/av-light.png';
+import criLogo from '../assets/partners/CRI.png';
 
 export const BRAND_UPI_IDS: Record<BrandKey, string> = {
   THARUN: 'tmb919750507565@tmb',
@@ -26,12 +29,14 @@ export const OFFICIAL_BANK_DETAILS = {
   ifsc: 'TMBL0000139',
   upiId: BRAND_UPI_IDS.UNITECH,
   contactName: 'Sermaraj',
+  ownerPhone: '9750507565',
 } as const;
 
 interface PartnerLogoItem {
   name: string;
   src: string;
   tharunOnly?: boolean;
+  unitechOnly?: boolean;
 }
 
 const PARTNER_LOGOS: PartnerLogoItem[] = [
@@ -39,31 +44,34 @@ const PARTNER_LOGOS: PartnerLogoItem[] = [
   { name: 'FOSROC', src: fosrocLogo },
   { name: 'MYK Laticrete', src: mykLogo },
   { name: 'CCP Cera-Chem', src: ccpCeraChemLogo },
-  { name: 'MYK Arment', src: mykArmentLogo },
   { name: 'Somany', src: somanyLogo },
-  { name: 'Havells', src: havellsLogo },
+  { name: 'GREE', src: greeLogo, unitechOnly: true },
+  { name: 'KEI Wires & Cables', src: keiLogo, tharunOnly: true },
+  { name: 'V-Guard', src: vGuardLogo, tharunOnly: true },
+  { name: 'AV Light', src: avLightLogo, tharunOnly: true },
+  { name: 'CRI', src: criLogo, tharunOnly: true },
   { name: 'Polyhose', src: polyhoseLogo },
 ];
 
 export const BillPartnersStrip: React.FC<{ brand: BrandKey }> = ({ brand }) => {
-  const logos =
-    brand === 'UNITECH'
-      ? PARTNER_LOGOS.filter((item) => !item.tharunOnly)
-      : PARTNER_LOGOS;
+  const logos = PARTNER_LOGOS.filter((item) => {
+    if (brand === 'UNITECH') return !item.tharunOnly;
+    return !item.unitechOnly;
+  });
 
   return (
-    <div className="px-2 py-1 bg-white avoid-break">
-      <div className="flex items-center justify-between gap-2">
+    <div className="px-2 py-1 bg-white avoid-break shrink-0">
+      <div className="flex items-center justify-between gap-1.5">
         {logos.map((partner) => (
           <div
             key={partner.name}
-            className="flex-1 h-[24px] flex items-center justify-center overflow-hidden"
+            className="flex-1 h-[22px] flex items-center justify-center overflow-hidden"
             title={partner.name}
           >
             <img
               src={partner.src}
               alt={partner.name}
-              className="max-h-[23px] max-w-[76px] w-auto object-contain"
+              className="max-h-[20px] max-w-[66px] w-auto object-contain"
             />
           </div>
         ))}
@@ -221,6 +229,43 @@ export const BillBankQrSection: React.FC<BillBankQrSectionProps> = ({
 };
 
 /**
+ * Shared fixed-width column definition used across the Header/Items table,
+ * expandable vertical-divider spacer table, and fixed-height Totals row table
+ * so columns stay pixel-aligned without Chrome Print stretching the Totals row.
+ */
+export const BillItemsColGroup: React.FC<{
+  showDisc: boolean;
+  showGst: boolean;
+  isInterState: boolean;
+}> = ({ showDisc, showGst, isInterState }) => (
+  <colgroup>
+    <col style={{ width: '22px' }} />
+    <col />
+    <col style={{ width: '44px' }} />
+    <col style={{ width: '38px' }} />
+    <col style={{ width: '32px' }} />
+    <col style={{ width: '52px' }} />
+    {showDisc && <col style={{ width: '44px' }} />}
+    {showGst && <col style={{ width: '54px' }} />}
+    {showGst && !isInterState && (
+      <>
+        <col style={{ width: '24px' }} />
+        <col style={{ width: '46px' }} />
+        <col style={{ width: '24px' }} />
+        <col style={{ width: '46px' }} />
+      </>
+    )}
+    {showGst && isInterState && (
+      <>
+        <col style={{ width: '28px' }} />
+        <col style={{ width: '52px' }} />
+      </>
+    )}
+    <col style={{ width: '60px' }} />
+  </colgroup>
+);
+
+/**
  * Shared A4 iframe print dispatcher used across Invoices, Cash Memos, and Estimates.
  * Filters out parent-modal visibility-hiding rules and waits for all logo images before printing.
  */
@@ -305,7 +350,7 @@ export function printDocumentElement(elementId: string, frameId: string, documen
         <style>
           @page {
             size: A4 portrait;
-            margin: 10mm 10mm;
+            margin: 12mm 10mm 10mm 10mm;
           }
           * {
             -webkit-print-color-adjust: exact !important;
@@ -332,20 +377,21 @@ export function printDocumentElement(elementId: string, frameId: string, documen
           #${elementId} {
             box-shadow: none !important;
             border: none !important;
-            padding: 1.5mm !important;
+            padding: 4mm 2mm 2mm 2mm !important;
             margin: 0 auto !important;
             max-width: 190mm !important;
             width: 100% !important;
-            min-height: 272mm !important;
+            min-height: 264mm !important;
             height: auto !important;
             display: flex !important;
             flex-direction: column !important;
             border-radius: 0 !important;
-            overflow: hidden !important;
+            overflow-x: hidden !important;
+            overflow-y: visible !important;
           }
           table { page-break-inside: auto; }
           thead { display: table-header-group; }
-          tfoot { display: table-row-group; }
+          tfoot { display: table-footer-group; }
           tr, .avoid-break {
             break-inside: avoid !important;
             page-break-inside: avoid !important;

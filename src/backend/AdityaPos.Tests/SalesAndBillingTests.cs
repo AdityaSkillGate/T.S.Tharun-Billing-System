@@ -4,6 +4,7 @@ using AdityaPos.Core.Entities.Organization;
 using AdityaPos.Core.Entities.Sales;
 using AdityaPos.Core.Enums;
 using AdityaPos.Infrastructure.Data;
+using AdityaPos.Infrastructure.Repositories;
 using AdityaPos.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -634,5 +635,188 @@ public class SalesAndBillingTests
         var byInv = await saleService.GetSalesReturnsAsync(null, _branchId, null, null, null, sale2.InvoiceNumber, _cashierId);
         Assert.Single(byInv);
         Assert.Equal("Vel Electricals", byInv[0].CustomerName);
+    }
+
+    [Fact]
+    public async Task UpdateSale_ModifiesItemsStockCustomerAndDeliveryAddress_WhilePreservingInvoiceNumber()
+    {
+        using var context = CreateDbContext();
+        var inventoryService = new InventoryService(context, _tenantService);
+        var saleService = new SaleService(context, _tenantService, inventoryService);
+
+        var variant1 = await CreateProductVariantAsync(context, sellingPrice: 500m, stockQty: 20m);
+        var variant2 = await CreateProductVariantAsync(context, sellingPrice: 300m, stockQty: 15m);
+
+        var customer = await saleService.CreateCustomerAsync(new CreateCustomerRequest
+        {
+            Name = "Senthil Traders",
+            Phone = "9876543210",
+            Address = "12 Bazaar Street, Sankarankovil"
+        });
+
+        // Initial credit bill: 2 units of variant1 = 1000
+        var created = await saleService.CheckoutSaleAsync(new CheckoutSaleRequest
+        {
+            BranchId = _branchId,
+            CustomerId = customer.Id,
+            DocumentType = DocumentType.GstTaxInvoice,
+            CustomerName = "Senthil Traders",
+            CustomerPhone = "9876543210",
+            CustomerBillingAddress = "12 Bazaar Street, Sankarankovil",
+            CustomerDeliveryAddress = "Site A, Rajapalayam",
+            PrimaryPaymentMethod = PaymentMethodType.Credit,
+            PaidAmount = 0m,
+            Items = new List<CheckoutSaleItemRequest>
+            {
+                new() { ProductVariantId = variant1.Id, Quantity = 2m, UnitPrice = 500m }
+            },
+            Payments = new List<SalePaymentRequest>
+            {
+                new() { PaymentMethod = PaymentMethodType.Credit, Amount = 0m }
+            }
+        }, _cashierId);
+
+        Assert.Equal(1000m, created.GrandTotal);
+        Assert.Equal("Site A, Rajapalayam", created.CustomerDeliveryAddress);
+
+        // Edit the completed bill: change variant1 qty 2 -> 1 (500) and add variant2 qty 2 (600) = 1100
+        // Leave CustomerDeliveryAddress empty to verify auto-fallback to BillingAddress
+        var updated = await saleService.UpdateSaleAsync(created.Id, new CheckoutSaleRequest
+        {
+            BranchId = _branchId,
+            CustomerId = customer.Id,
+            DocumentType = DocumentType.GstTaxInvoice,
+            CustomerName = "Senthil Traders",
+            CustomerPhone = "9876543210",
+            CustomerBillingAddress = "12 Bazaar Street, Sankarankovil",
+            CustomerDeliveryAddress = "",
+            PrimaryPaymentMethod = PaymentMethodType.Credit,
+            PaidAmount = 0m,
+            Items = new List<CheckoutSaleItemRequest>
+            {
+                new() { ProductVariantId = variant1.Id, Quantity = 1m, UnitPrice = 500m },
+                new() { ProductVariantId = variant2.Id, Quantity = 2m, UnitPrice = 300m }
+            },
+            Payments = new List<SalePaymentRequest>
+            {
+                new() { PaymentMethod = PaymentMethodType.Credit, Amount = 0m }
+            }
+        }, _cashierId);
+
+        Assert.Equal(created.Id, updated.Id);
+        Assert.Equal(created.InvoiceNumber, updated.InvoiceNumber);
+        Assert.Equal(1100m, updated.GrandTotal);
+        Assert.Equal(2, updated.Items.Count);
+        Assert.Equal("12 Bazaar Street, Sankarankovil", updated.CustomerDeliveryAddress);
+
+        var stock1 = await context.BranchStocks.FirstAsync(s => s.BranchId == _branchId && s.ProductVariantId == variant1.Id);
+        var stock2 = await context.BranchStocks.FirstAsync(s => s.BranchId == _branchId && s.ProductVariantId == variant2.Id);
+        Assert.Equal(19m, stock1.CurrentStock);
+        Assert.Equal(13m, stock2.CurrentStock);
+
+        var refreshedCustomer = await context.Customers.FirstAsync(c => c.Id == customer.Id);
+        Assert.Equal(1100m, refreshedCustomer.OutstandingBalance);
+
+        var editAudit = await context.AuditLogs.FirstOrDefaultAsync(a => a.Action == "UPDATE_SALE" && a.EntityId == created.Id.ToString());
+        Assert.NotNull(editAudit);
+    }
+
+    [Fact]
+    public async Task CheckoutSale_UsesMainBranchCompanyAddress_AndFallsBackDeliveryAddressWhenEmpty()
+    {
+        using var context = CreateDbContext();
+        var company = new Company
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            LegalName = "T.S. Tharun Paints",
+            TradeName = "T.S. Tharun Paints",
+            GSTIN = "33EXLPS0720R2ZV",
+            AddressLine1 = "823/3, Main Head Office Road",
+            City = "Sankarankovil",
+            State = "Tamil Nadu",
+            StateCode = "33",
+            Pincode = "627756"
+        };
+        var subBranch = new Branch
+        {
+            Id = Guid.NewGuid(),
+            TenantId = _tenantId,
+            CompanyId = company.Id,
+            Name = "Valliyoor Dispatch Branch",
+            BranchCode = "TSTP-VLG",
+            AddressLine1 = "45 Bypass Road",
+            City = "Valliyoor",
+            State = "Tamil Nadu",
+            StateCode = "33",
+            Pincode = "627117",
+            IsMainBranch = false,
+            IsActive = true
+        };
+        context.Companies.Add(company);
+        context.Branches.Add(subBranch);
+        await context.SaveChangesAsync();
+
+        var inventoryService = new InventoryService(context, _tenantService);
+        var saleService = new SaleService(context, _tenantService, inventoryService);
+        var variant = await CreateProductVariantAsync(context, sellingPrice: 500m, stockQty: 20m);
+        context.BranchStocks.Add(new AdityaPos.Core.Entities.Inventory.BranchStock
+        {
+            TenantId = _tenantId,
+            BranchId = subBranch.Id,
+            ProductVariantId = variant.Id,
+            CurrentStock = 10m
+        });
+        await context.SaveChangesAsync();
+
+        var sale = await saleService.CheckoutSaleAsync(new CheckoutSaleRequest
+        {
+            BranchId = subBranch.Id,
+            DocumentType = DocumentType.GstTaxInvoice,
+            CustomerName = "Kovai Builders",
+            CustomerBillingAddress = "99 Anna Salai, Madurai",
+            CustomerDeliveryAddress = "   ",
+            Items = new List<CheckoutSaleItemRequest>
+            {
+                new() { ProductVariantId = variant.Id, Quantity = 1m, UnitPrice = 500m }
+            }
+        }, _cashierId);
+
+        Assert.Contains("823/3, Main Head Office Road", sale.CompanyAddress);
+        Assert.Equal("45 Bypass Road", sale.BranchAddress);
+        Assert.Equal("Valliyoor Dispatch Branch", sale.BranchName);
+        Assert.Equal("99 Anna Salai, Madurai", sale.CustomerDeliveryAddress);
+    }
+
+    [Fact]
+    public async Task CreateCustomer_CentralizedDuplicateDetection_AndAutoDeliveryAddressFallback()
+    {
+        using var context = CreateDbContext();
+        var repo = new CustomerRepository(context);
+        var uow = new UnitOfWork(context);
+        var customerService = new CustomerService(repo, uow, _tenantService, context);
+
+        var created = await customerService.CreateCustomerAsync(new CreateCustomerRequest
+        {
+            CompanyId = null,
+            Name = "Murugan Hardware",
+            Phone = "9944556677",
+            BillingAddress = "18 Market Street, Tirunelveli",
+            DeliveryAddress = ""
+        });
+
+        Assert.Null(created.CompanyId);
+        Assert.Equal("18 Market Street, Tirunelveli", created.DeliveryAddress);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            customerService.CreateCustomerAsync(new CreateCustomerRequest
+            {
+                CompanyId = null,
+                Name = "Duplicate Hardware",
+                Phone = "9944556677",
+                BillingAddress = "Other Address"
+            }));
+
+        Assert.Contains("already exists", ex.Message);
     }
 }

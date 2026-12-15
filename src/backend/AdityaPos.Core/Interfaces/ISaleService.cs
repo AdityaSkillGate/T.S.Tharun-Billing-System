@@ -8,6 +8,7 @@ public interface ISaleService
     // Sales Operations
     Task<SaleDto> CheckoutSaleAsync(CheckoutSaleRequest request, Guid userId, CancellationToken cancellationToken = default);
     Task<SaleDto> CreateSaleAsync(CheckoutSaleRequest request, Guid userId, CancellationToken cancellationToken = default);
+    Task<SaleDto> UpdateSaleAsync(Guid saleId, CheckoutSaleRequest request, Guid userId, CancellationToken cancellationToken = default);
     Task<SaleDto> HoldSaleAsync(CheckoutSaleRequest request, Guid userId, CancellationToken cancellationToken = default);
     Task<List<SaleDto>> GetHeldSalesAsync(Guid branchId, CancellationToken cancellationToken = default);
     Task<bool> DeleteHeldSaleAsync(Guid saleId, CancellationToken cancellationToken = default);

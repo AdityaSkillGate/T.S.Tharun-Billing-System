@@ -175,18 +175,18 @@ public class SaleService : ISaleService, IBillingService
                 InvoiceDate = DateTime.UtcNow,
                 Status = SaleStatus.Completed,
 
-                // Seller Snapshot: immutable historical seller details at invoice issuance
+                // Seller Snapshot: Company / Main Branch Head Office details (displayed next to logo)
                 SellerLegalName = branch.Company?.LegalName,
                 SellerTradeName = branch.Company?.TradeName,
                 SellerGstin = branch.Company?.GSTIN,
-                SellerAddress = !string.IsNullOrWhiteSpace(branch.AddressLine1)
-                    ? string.Join(", ", new[] { branch.AddressLine1, branch.AddressLine2, branch.City, branch.Pincode }.Where(x => !string.IsNullOrWhiteSpace(x)))
-                    : branch.Company?.AddressLine1,
-                SellerCity = branch.City ?? branch.Company?.City,
-                SellerState = branch.State ?? branch.Company?.State ?? "Tamil Nadu",
-                SellerStateCode = branch.StateCode ?? branch.Company?.StateCode ?? "33",
-                SellerPhone = branch.Phone ?? branch.Company?.Phone,
-                SellerEmail = branch.Email ?? branch.Company?.Email,
+                SellerAddress = branch.Company != null && !string.IsNullOrWhiteSpace(branch.Company.AddressLine1)
+                    ? string.Join(", ", new[] { branch.Company.AddressLine1, branch.Company.AddressLine2, branch.Company.City, branch.Company.State, branch.Company.Pincode }.Where(x => !string.IsNullOrWhiteSpace(x)))
+                    : string.Join(", ", new[] { branch.AddressLine1, branch.AddressLine2, branch.City, branch.Pincode }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                SellerCity = branch.Company?.City ?? branch.City,
+                SellerState = branch.Company?.State ?? branch.State ?? "Tamil Nadu",
+                SellerStateCode = branch.Company?.StateCode ?? branch.StateCode ?? "33",
+                SellerPhone = branch.Company?.Phone ?? branch.Phone,
+                SellerEmail = branch.Company?.Email ?? branch.Email,
 
                 CustomerName = customer?.Name ?? (string.IsNullOrWhiteSpace(request.CustomerName) ? "Walk-in Customer" : request.CustomerName.Trim()),
                 CustomerLegalName = customer?.LegalName ?? request.CustomerLegalName?.Trim(),
@@ -201,7 +201,11 @@ public class SaleService : ISaleService, IBillingService
                     : (customer?.Address ?? customer?.RegisteredAddress ?? request.CustomerAddress?.Trim()),
                 CustomerDeliveryAddress = !string.IsNullOrWhiteSpace(request.CustomerDeliveryAddress)
                     ? request.CustomerDeliveryAddress.Trim()
-                    : customer?.DeliveryAddress,
+                    : (!string.IsNullOrWhiteSpace(customer?.DeliveryAddress)
+                        ? customer.DeliveryAddress
+                        : (!string.IsNullOrWhiteSpace(request.CustomerBillingAddress)
+                            ? request.CustomerBillingAddress.Trim()
+                            : (customer?.Address ?? customer?.RegisteredAddress ?? request.CustomerAddress?.Trim()))),
                 CustomerVerificationStatusSnapshot = !string.IsNullOrWhiteSpace(request.CustomerVerificationStatusSnapshot)
                     ? request.CustomerVerificationStatusSnapshot
                     : (customer != null ? GstinVerificationService.FormatVerificationStatusLabel(customer.VerificationStatus) : null),
@@ -393,6 +397,341 @@ public class SaleService : ISaleService, IBillingService
         }
     }
 
+    public async Task<SaleDto> UpdateSaleAsync(
+        Guid saleId,
+        CheckoutSaleRequest request,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        if (request.Items == null || !request.Items.Any())
+            throw new ArgumentException("Updated bill must contain at least one item.", nameof(request.Items));
+
+        var tenantId = RequireTenantId();
+
+        var sale = await _context.Sales
+            .Include(s => s.Branch)
+            .Include(s => s.Items)
+            .Include(s => s.Payments)
+            .Include(s => s.Returns)
+            .FirstOrDefaultAsync(s => s.Id == saleId, cancellationToken)
+            ?? throw new KeyNotFoundException($"Sale {saleId} not found.");
+
+        if (sale.Status == SaleStatus.Cancelled || sale.Status == SaleStatus.Held)
+            throw new InvalidOperationException("Cancelled or held bills cannot be edited via UpdateSale.");
+
+        if (sale.Returns.Any())
+            throw new InvalidOperationException("Invoices that already have sales returns processed cannot be edited directly.");
+
+        if (_authService != null && userId != Guid.Empty)
+        {
+            await _authService.EnsureBranchAccessAsync(userId, sale.BranchId, cancellationToken);
+        }
+
+        var branch = sale.Branch
+            ?? await _context.Branches.FirstOrDefaultAsync(b => b.Id == sale.BranchId, cancellationToken)
+            ?? throw new KeyNotFoundException($"Branch {sale.BranchId} not found.");
+
+        if (branch.CompanyId != Guid.Empty && branch.Company == null)
+        {
+            branch.Company = await _context.Companies
+                .FirstOrDefaultAsync(c => c.Id == branch.CompanyId, cancellationToken);
+        }
+
+        Customer? newCustomer = null;
+        if (request.CustomerId.HasValue && request.CustomerId.Value != Guid.Empty)
+        {
+            newCustomer = await _context.Customers
+                .FirstOrDefaultAsync(c => c.Id == request.CustomerId.Value, cancellationToken);
+        }
+
+        var taxSetting = await _context.TenantTaxSettings
+            .FirstOrDefaultAsync(t => t.TenantId == tenantId, cancellationToken);
+        var taxInclusive = taxSetting?.IsTaxInclusivePricing ?? true;
+
+        bool isInterState = BillingCalculationEngine.ResolveIsInterState(
+            newCustomer?.State,
+            newCustomer?.GSTIN ?? request.CustomerGstin,
+            branch.State,
+            branch.StateCode,
+            branch.Company?.StateCode);
+
+        var lineInputs = new List<BillingLineInput>(request.Items.Count);
+        foreach (var itemReq in request.Items)
+        {
+            var variant = await _context.ProductVariants
+                .Include(v => v.Product)
+                .Include(v => v.Unit)
+                .Include(v => v.TaxRate)
+                .FirstOrDefaultAsync(v => v.Id == itemReq.ProductVariantId, cancellationToken)
+                ?? throw new KeyNotFoundException($"Product variant {itemReq.ProductVariantId} not found.");
+
+            lineInputs.Add(new BillingLineInput
+            {
+                Variant = variant,
+                Quantity = itemReq.Quantity,
+                UnitPrice = itemReq.UnitPrice,
+                DiscountPercentage = itemReq.DiscountPercentage,
+                DiscountAmount = itemReq.DiscountAmount
+            });
+        }
+
+        var calc = BillingCalculationEngine.Calculate(
+            lineInputs,
+            request.DocumentType,
+            taxInclusive,
+            isInterState,
+            request.BillDiscountPercentage,
+            request.BillDiscountAmount);
+
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            // 1. Reverse previous stock deductions cleanly in ledger
+            foreach (var oldItem in sale.Items.ToList())
+            {
+                await _inventoryService.StockInAsync(
+                    sale.BranchId,
+                    oldItem.ProductVariantId,
+                    oldItem.Quantity,
+                    StockTransactionType.StockAdjustmentPlus,
+                    sale.InvoiceNumber,
+                    userId,
+                    $"Bill Edit Reversal: {sale.InvoiceNumber}",
+                    sourceDocType: "SaleEditReversal",
+                    sourceDocId: sale.Id,
+                    sourceDocNumber: sale.InvoiceNumber,
+                    cancellationToken: cancellationToken);
+            }
+
+            // 2. Reverse prior AR balance if old bill had unpaid balance
+            if (sale.BalanceDue > 0 && sale.CustomerId.HasValue)
+            {
+                var oldCustomer = await _context.Customers
+                    .FirstOrDefaultAsync(c => c.Id == sale.CustomerId.Value, cancellationToken);
+                if (oldCustomer != null)
+                {
+                    oldCustomer.OutstandingBalance = Math.Max(0m, oldCustomer.OutstandingBalance - sale.BalanceDue);
+                    await _context.CustomerReceivableLedgers.AddAsync(new CustomerReceivableLedger
+                    {
+                        TenantId = tenantId,
+                        CustomerId = oldCustomer.Id,
+                        CompanyId = sale.CompanyId,
+                        BranchId = sale.BranchId,
+                        SaleId = sale.Id,
+                        EntryType = ReceivableEntryType.AdjustmentCredit,
+                        EntryDate = DateTime.UtcNow,
+                        ReferenceNumber = sale.InvoiceNumber,
+                        DebitAmount = 0m,
+                        CreditAmount = sale.BalanceDue,
+                        RunningBalance = oldCustomer.OutstandingBalance,
+                        Description = $"Bill Edit AR Reversal: {sale.InvoiceNumber}",
+                        CreatedByUserId = userId
+                    }, cancellationToken);
+                }
+            }
+
+            var oldGrandTotal = sale.GrandTotal;
+            var oldItemCount = sale.Items.Count;
+
+            // 3. Update bill header & customer addresses (preserve InvoiceNumber and InvoiceDate)
+            sale.DocumentType = request.DocumentType;
+            sale.CustomerId = newCustomer?.Id;
+            sale.CustomerName = newCustomer?.Name ?? (string.IsNullOrWhiteSpace(request.CustomerName) ? "Walk-in Customer" : request.CustomerName.Trim());
+            sale.CustomerLegalName = newCustomer?.LegalName ?? request.CustomerLegalName?.Trim();
+            sale.CustomerTradeName = newCustomer?.TradeName ?? request.CustomerTradeName?.Trim();
+            sale.CustomerPhone = newCustomer?.Phone ?? request.CustomerPhone?.Trim();
+            sale.CustomerGstin = newCustomer?.GSTIN ?? request.CustomerGstin?.Trim()?.ToUpper();
+
+            var resolvedBillingAddr = !string.IsNullOrWhiteSpace(request.CustomerBillingAddress)
+                ? request.CustomerBillingAddress.Trim()
+                : (newCustomer?.Address ?? newCustomer?.RegisteredAddress ?? request.CustomerAddress?.Trim());
+            sale.CustomerAddress = resolvedBillingAddr;
+            sale.CustomerBillingAddress = resolvedBillingAddr;
+            sale.CustomerDeliveryAddress = !string.IsNullOrWhiteSpace(request.CustomerDeliveryAddress)
+                ? request.CustomerDeliveryAddress.Trim()
+                : (!string.IsNullOrWhiteSpace(newCustomer?.DeliveryAddress) ? newCustomer.DeliveryAddress : resolvedBillingAddr);
+            sale.CustomerVerificationStatusSnapshot = !string.IsNullOrWhiteSpace(request.CustomerVerificationStatusSnapshot)
+                ? request.CustomerVerificationStatusSnapshot
+                : (newCustomer != null ? GstinVerificationService.FormatVerificationStatusLabel(newCustomer.VerificationStatus) : null);
+
+            sale.PrimaryPaymentMethod = request.PrimaryPaymentMethod;
+            sale.Notes = request.Notes;
+            sale.SubTotal = calc.SubTotal;
+            sale.ItemDiscountTotal = calc.ItemDiscountTotal;
+            sale.BillDiscountPercentage = calc.BillDiscountPercentage;
+            sale.BillDiscountAmount = calc.BillDiscountAmount;
+            sale.TotalDiscountAmount = calc.TotalDiscountAmount;
+            sale.TaxableAmount = calc.TaxableAmount;
+            sale.CgstAmount = calc.CgstAmount;
+            sale.SgstAmount = calc.SgstAmount;
+            sale.IgstAmount = calc.IgstAmount;
+            sale.TotalTaxAmount = calc.TotalTaxAmount;
+            sale.RoundOffAmount = calc.RoundOffAmount;
+            sale.GrandTotal = calc.GrandTotal;
+
+            // 4. Replace items and apply fresh stock deductions
+            _context.SaleItems.RemoveRange(sale.Items.ToList());
+            sale.Items.Clear();
+
+            var txType = request.DocumentType == DocumentType.GstTaxInvoice
+                ? StockTransactionType.SaleGst
+                : StockTransactionType.SaleNonGst;
+
+            foreach (var line in calc.Lines)
+            {
+                var updatedItem = new SaleItem
+                {
+                    TenantId = tenantId,
+                    SaleId = sale.Id,
+                    ProductVariantId = line.Variant.Id,
+                    ProductName = line.Variant.Product?.Name ?? string.Empty,
+                    VariantName = line.Variant.VariantName,
+                    SKU = line.Variant.SKU,
+                    Barcode = line.Variant.PrimaryBarcode,
+                    HsnCode = line.Variant.Product?.HsnCode,
+                    UnitName = line.Variant.Unit?.Name ?? "Units",
+                    Quantity = line.Quantity,
+                    UnitPrice = line.UnitPrice,
+                    UnitCost = line.Variant.PurchasePrice,
+                    DiscountPercentage = line.DiscountPercentage,
+                    DiscountAmount = line.ItemDiscount,
+                    TaxRateId = line.Variant.TaxRateId,
+                    TaxRatePercentage = line.RatePercentage,
+                    CgstPercentage = line.CgstRate,
+                    SgstPercentage = line.SgstRate,
+                    IgstPercentage = line.IgstRate,
+                    TaxableAmount = line.TaxableAmount,
+                    CgstAmount = line.CgstAmount,
+                    SgstAmount = line.SgstAmount,
+                    IgstAmount = line.IgstAmount,
+                    TotalTaxAmount = line.TotalTaxAmount,
+                    LineTotal = line.LineTotal
+                };
+                sale.Items.Add(updatedItem);
+                _context.Entry(updatedItem).State = EntityState.Added;
+
+                await _inventoryService.StockOutAsync(
+                    sale.BranchId,
+                    line.Variant.Id,
+                    line.Quantity,
+                    txType,
+                    sale.InvoiceNumber,
+                    userId,
+                    $"POS Bill Edit: {sale.InvoiceNumber}",
+                    sourceDocType: "SaleEdit",
+                    sourceDocId: sale.Id,
+                    sourceDocNumber: sale.InvoiceNumber,
+                    cancellationToken: cancellationToken);
+            }
+
+            // 5. Replace payments & recompute paid/change/balanceDue
+            _context.SalePayments.RemoveRange(sale.Payments.ToList());
+            sale.Payments.Clear();
+
+            decimal paidTotal = 0m;
+            if (request.Payments != null && request.Payments.Any())
+            {
+                foreach (var p in request.Payments)
+                {
+                    var sp = new SalePayment
+                    {
+                        TenantId = tenantId,
+                        SaleId = sale.Id,
+                        PaymentMethod = p.PaymentMethod,
+                        Amount = p.Amount,
+                        ReferenceNumber = p.ReferenceNumber,
+                        Notes = p.Notes
+                    };
+                    sale.Payments.Add(sp);
+                    _context.Entry(sp).State = EntityState.Added;
+                    paidTotal += p.Amount;
+                }
+            }
+            else
+            {
+                decimal payAmt = request.PrimaryPaymentMethod == PaymentMethodType.Credit
+                    ? request.PaidAmount
+                    : (request.PaidAmount > 0 ? request.PaidAmount : calc.GrandTotal);
+                var sp = new SalePayment
+                {
+                    TenantId = tenantId,
+                    SaleId = sale.Id,
+                    PaymentMethod = request.PrimaryPaymentMethod,
+                    Amount = payAmt
+                };
+                sale.Payments.Add(sp);
+                _context.Entry(sp).State = EntityState.Added;
+                paidTotal = payAmt;
+            }
+
+            sale.PaidAmount = paidTotal;
+            if (paidTotal >= calc.GrandTotal)
+            {
+                sale.ChangeGiven = paidTotal - calc.GrandTotal;
+                sale.BalanceDue = 0m;
+            }
+            else
+            {
+                sale.ChangeGiven = 0m;
+                sale.BalanceDue = calc.GrandTotal - paidTotal;
+            }
+
+            if (request.PrimaryPaymentMethod == PaymentMethodType.Credit && newCustomer == null)
+                throw new InvalidOperationException("A registered customer is required for credit sales.");
+
+            if (newCustomer != null && (sale.BalanceDue > 0 || request.PrimaryPaymentMethod == PaymentMethodType.Credit))
+            {
+                if (newCustomer.IsCreditBlocked)
+                    throw new InvalidOperationException($"Customer '{newCustomer.Name}' is blocked from credit purchases.");
+
+                var creditDays = newCustomer.CreditDays > 0 ? newCustomer.CreditDays : 30;
+                sale.DueDate = request.DueDate ?? DateTime.UtcNow.AddDays(creditDays);
+
+                if (sale.BalanceDue > 0)
+                {
+                    newCustomer.OutstandingBalance += sale.BalanceDue;
+                    await _context.CustomerReceivableLedgers.AddAsync(new CustomerReceivableLedger
+                    {
+                        TenantId = tenantId,
+                        CustomerId = newCustomer.Id,
+                        CompanyId = sale.CompanyId,
+                        BranchId = sale.BranchId,
+                        SaleId = sale.Id,
+                        EntryType = ReceivableEntryType.InvoiceDebit,
+                        EntryDate = DateTime.UtcNow,
+                        ReferenceNumber = sale.InvoiceNumber,
+                        DebitAmount = sale.BalanceDue,
+                        CreditAmount = 0m,
+                        RunningBalance = newCustomer.OutstandingBalance,
+                        Description = $"Bill Edit Revised Debit: {sale.InvoiceNumber}",
+                        CreatedByUserId = userId
+                    }, cancellationToken);
+                }
+            }
+
+            await _context.AuditLogs.AddAsync(new AuditLog
+            {
+                TenantId = tenantId,
+                UserId = userId,
+                Action = "UPDATE_SALE",
+                EntityName = "Sale",
+                EntityId = sale.Id.ToString(),
+                OldValuesJson = JsonSerializer.Serialize(new { OldTotal = oldGrandTotal, OldItems = oldItemCount }),
+                NewValuesJson = JsonSerializer.Serialize(new { sale.InvoiceNumber, NewTotal = sale.GrandTotal, NewItems = sale.Items.Count, sale.CustomerName })
+            }, cancellationToken);
+
+            await _context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            return await GetSaleByIdAsync(sale.Id, cancellationToken);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+    }
+
     // ==========================================
     // HOLD & RESUME BILLS
     // ==========================================
@@ -406,6 +745,13 @@ public class SaleService : ISaleService, IBillingService
 
         var heldNumber = $"HELD-{Guid.NewGuid():N}"[..12].ToUpper();
         var branch = await _context.Branches.FirstOrDefaultAsync(b => b.Id == request.BranchId, cancellationToken);
+
+        var resolvedHoldBilling = !string.IsNullOrWhiteSpace(request.CustomerBillingAddress)
+            ? request.CustomerBillingAddress.Trim()
+            : request.CustomerAddress?.Trim();
+        var resolvedHoldDelivery = !string.IsNullOrWhiteSpace(request.CustomerDeliveryAddress)
+            ? request.CustomerDeliveryAddress.Trim()
+            : resolvedHoldBilling;
 
         var sale = new Sale
         {
@@ -421,6 +767,8 @@ public class SaleService : ISaleService, IBillingService
             Status = SaleStatus.Held,
             CustomerName = string.IsNullOrWhiteSpace(request.CustomerName) ? "Walk-in Customer" : request.CustomerName.Trim(),
             CustomerPhone = request.CustomerPhone,
+            CustomerBillingAddress = resolvedHoldBilling,
+            CustomerDeliveryAddress = resolvedHoldDelivery,
             Notes = request.Notes
         };
 
@@ -1606,14 +1954,12 @@ public class SaleService : ISaleService, IBillingService
 
         var companyPan = company?.PAN ?? string.Empty;
 
-        var companyAddress = !string.IsNullOrWhiteSpace(s.SellerAddress)
-            ? s.SellerAddress
-            : (company != null
-                ? string.Join(", ", new[] { company.AddressLine1, company.AddressLine2, company.City, company.State, company.Pincode }.Where(x => !string.IsNullOrWhiteSpace(x)))
-                : string.Empty);
+        var companyAddress = company != null && !string.IsNullOrWhiteSpace(company.AddressLine1)
+            ? string.Join(", ", new[] { company.AddressLine1, company.AddressLine2, company.City, company.State, company.Pincode }.Where(x => !string.IsNullOrWhiteSpace(x)))
+            : (!string.IsNullOrWhiteSpace(s.SellerAddress) ? s.SellerAddress : string.Empty);
 
-        var companyPhone = !string.IsNullOrWhiteSpace(s.SellerPhone) ? s.SellerPhone : (company?.Phone ?? string.Empty);
-        var companyEmail = !string.IsNullOrWhiteSpace(s.SellerEmail) ? s.SellerEmail : (company?.Email ?? string.Empty);
+        var companyPhone = company?.Phone ?? s.SellerPhone ?? string.Empty;
+        var companyEmail = company?.Email ?? s.SellerEmail ?? string.Empty;
         var companyStateCode = !string.IsNullOrWhiteSpace(s.SellerStateCode) ? s.SellerStateCode : (company?.StateCode ?? branch?.StateCode ?? "33");
 
         var branchAddress = branch != null

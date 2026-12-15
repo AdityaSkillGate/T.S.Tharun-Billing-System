@@ -7,6 +7,8 @@ import { ReturnExchangeBillModal } from '../../components/ReturnExchangeBillModa
 import { SalesReturnDto } from '../../utils/returns';
 import BrandLogo from '../../components/BrandLogo';
 import CustomerFormModal from '../../components/CustomerFormModal';
+import { WhatsAppShareModal } from '../../components/WhatsAppShareModal';
+import { formatInvoiceWhatsAppMessage } from '../../utils/whatsapp';
 import {
   CustomerRecord,
   getVerificationBadgeStyle,
@@ -38,7 +40,8 @@ import {
   AlertTriangle,
   ShieldCheck,
   Pencil,
-  RotateCcw
+  RotateCcw,
+  MessageCircle
 } from 'lucide-react';
 
 interface ProductLookupItem {
@@ -206,6 +209,11 @@ export const PosBillingPage: React.FC = () => {
   const [returnTargetSale, setReturnTargetSale] = useState<any | null>(null);
   const [activeReturnBill, setActiveReturnBill] = useState<SalesReturnDto | null>(null);
 
+  // Edit Completed Bill & Quick WhatsApp Share State
+  const [editingSaleId, setEditingSaleId] = useState<string | null>(null);
+  const [editingInvoiceNumber, setEditingInvoiceNumber] = useState<string>('');
+  const [whatsAppTargetSale, setWhatsAppTargetSale] = useState<any | null>(null);
+
   useEffect(() => {
     if (!selectedBranchId && user?.branches && user.branches.length > 0) {
       const defaultBr = user.branches.find((b) => b.isDefault) || user.branches[0];
@@ -267,8 +275,9 @@ export const PosBillingPage: React.FC = () => {
     setCustomerTradeName(c.tradeName || '');
     setCustomerPhone(c.phone || '');
     setCustomerGstin(c.gstin || '');
-    setCustomerBillingAddress(c.billingAddress || c.address || c.registeredAddress || '');
-    setCustomerDeliveryAddress(c.deliveryAddress || '');
+    const billingAddr = c.billingAddress || c.address || c.registeredAddress || '';
+    setCustomerBillingAddress(billingAddr);
+    setCustomerDeliveryAddress(c.deliveryAddress?.trim() ? c.deliveryAddress : billingAddr);
     setCustomerSearchQuery('');
     setIsCustomerDropdownOpen(false);
   };
@@ -531,7 +540,9 @@ export const PosBillingPage: React.FC = () => {
         paymentsList.push({ paymentMethod, amount: grandTotal, referenceNumber: upiRef });
       }
 
-      const res = await api.post('/sales', {
+      const effectiveDeliveryAddress = customerDeliveryAddress.trim() || customerBillingAddress.trim() || null;
+
+      const payload = {
         branchId: selectedBranchId,
         customerId: selectedCustomerId || null,
         documentType,
@@ -542,28 +553,35 @@ export const PosBillingPage: React.FC = () => {
         customerGstin: customerGstin || null,
         customerAddress: customerBillingAddress || null,
         customerBillingAddress: customerBillingAddress || null,
-        customerDeliveryAddress: customerDeliveryAddress || null,
+        customerDeliveryAddress: effectiveDeliveryAddress,
         customerVerificationStatusSnapshot: selectedCustomer?.verificationStatusLabel || null,
         billDiscountPercentage,
         billDiscountAmount: calculatedBillDiscount,
         primaryPaymentMethod: paymentMethod,
-        paidAmount: paymentMethod === 4 ? 0 : (paymentMethod === 1 ? Number(cashTendered) : grandTotal),
+        paidAmount: paymentMethod === 4 ? 0 : (paymentMethod === 1 ? Number(cashTendered) : paymentMethod === 5 ? Number(splitCash) + Number(splitUpi) : grandTotal),
         isCreditLimitOverride,
         creditLimitOverrideReason: isCreditLimitOverride ? creditLimitOverrideReason : null,
         items: cart.map((i) => ({
           productVariantId: i.variantId,
           quantity: i.quantity,
           unitPrice: getEffectiveUnitPrice(i),
+          increasePercentage: i.increasePercentage,
           discountPercentage: i.discountPercentage,
           discountAmount: i.discountAmount,
         })),
         payments: paymentsList,
-      });
+      };
+
+      const res = editingSaleId
+        ? await api.put(`/sales/${editingSaleId}`, payload)
+        : await api.post('/sales', payload);
 
       setLastInvoice(res.data);
       setAutoPrintInvoice(true);
       setShowPaymentModal(false);
       setShowInvoiceModal(true);
+      setEditingSaleId(null);
+      setEditingInvoiceNumber('');
       setIsCreditLimitOverride(false);
       setCreditLimitOverrideReason('');
       setCart([]);
@@ -579,11 +597,107 @@ export const PosBillingPage: React.FC = () => {
       setSelectedCustomerId('');
       setSelectedCustomer(null);
       loadHeldSales();
+      if (showHistoryModal) {
+        loadSalesHistory(historySearch);
+      }
     } catch (err: any) {
       alert(err.response?.data?.message || 'Checkout failed');
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  // Load Completed Bill into POS for Editing
+  const handleStartEditBill = async (saleSummary: any) => {
+    if (!saleSummary?.id) return;
+    if (
+      saleSummary.statusName === 'Cancelled' ||
+      saleSummary.statusName === 'Refunded' ||
+      saleSummary.statusName === 'PartiallyRefunded' ||
+      Number(saleSummary.returnedAmount || 0) > 0
+    ) {
+      alert('Cancelled bills or bills with processed return/exchange items cannot be edited.');
+      return;
+    }
+    try {
+      const fullRes = await api.get(`/sales/${saleSummary.id}`);
+      const sale = fullRes.data;
+      if (sale.branchId && sale.branchId !== selectedBranchId) {
+        setSelectedBranchId(sale.branchId);
+      }
+      setEditingSaleId(sale.id);
+      setEditingInvoiceNumber(sale.invoiceNumber || '');
+      setDocumentType(sale.documentType || 1);
+
+      if (sale.customerId) {
+        setSelectedCustomerId(sale.customerId);
+        const matched = customers.find((c) => c.id === sale.customerId) || null;
+        setSelectedCustomer(matched);
+      } else {
+        setSelectedCustomerId('');
+        setSelectedCustomer(null);
+      }
+
+      const billingAddr = sale.customerBillingAddress || sale.customerAddress || '';
+      setCustomerName(sale.customerName || 'Walk-in Customer');
+      setCustomerLegalName(sale.customerLegalName || '');
+      setCustomerTradeName(sale.customerTradeName || '');
+      setCustomerPhone(sale.customerPhone || '');
+      setCustomerGstin(sale.customerGstin || '');
+      setCustomerBillingAddress(billingAddr);
+      setCustomerDeliveryAddress(sale.customerDeliveryAddress?.trim() ? sale.customerDeliveryAddress : billingAddr);
+
+      setBillDiscountPercentage(Number(sale.billDiscountPercentage) || 0);
+      setBillDiscountAmount(Number(sale.billDiscountAmount) || 0);
+
+      const loadedItems: CartItem[] = (sale.items || []).map((i: any) => ({
+        variantId: i.productVariantId,
+        productId: '',
+        productName: i.productName,
+        variantName: i.variantName || '',
+        sku: i.sku || '',
+        barcode: i.barcode,
+        hsnCode: i.hsnCode,
+        unitName: i.unitName || 'pc',
+        quantity: Number(i.quantity) || 1,
+        unitPrice: Number(i.unitPrice) || 0,
+        increasePercentage: 0,
+        discountPercentage: Number(i.discountPercentage) || 0,
+        discountAmount: Number(i.discountAmount) || 0,
+        taxRatePercentage: Number(i.taxRatePercentage) || 0,
+        lineTotal: Number(i.lineTotal) || 0,
+      }));
+      setCart(loadedItems);
+
+      const primaryPm = Number(sale.primaryPaymentMethod) || 1;
+      setPaymentMethod(primaryPm);
+      if (primaryPm === 1) {
+        setCashTendered(Number(sale.paidAmount) || Number(sale.grandTotal) || 0);
+      } else if (primaryPm === 5 && Array.isArray(sale.payments)) {
+        const cashPay = sale.payments.find((p: any) => Number(p.paymentMethod) === 1);
+        const upiPay = sale.payments.find((p: any) => Number(p.paymentMethod) === 2);
+        setSplitCash(Number(cashPay?.amount) || 0);
+        setSplitUpi(Number(upiPay?.amount) || 0);
+        setUpiRef(upiPay?.referenceNumber || '');
+      } else if (primaryPm === 2 && Array.isArray(sale.payments)) {
+        const upiPay = sale.payments.find((p: any) => Number(p.paymentMethod) === 2);
+        setUpiRef(upiPay?.referenceNumber || '');
+      }
+
+      setShowHistoryModal(false);
+      setShowInvoiceModal(false);
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Failed to load bill for editing');
+    }
+  };
+
+  const handleCancelEditBill = () => {
+    setEditingSaleId(null);
+    setEditingInvoiceNumber('');
+    setCart([]);
+    setBillDiscountPercentage(0);
+    setBillDiscountAmount(0);
+    handleResetToWalkIn();
   };
 
   // Hold Bill
@@ -874,6 +988,25 @@ export const PosBillingPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Edit Existing Bill Banner */}
+      {editingSaleId && (
+        <div className="bg-amber-50 border-b border-amber-300 px-4 py-1.5 flex items-center justify-between text-xs shrink-0">
+          <div className="flex items-center space-x-2 text-amber-900 font-bold">
+            <Pencil className="w-4 h-4 text-amber-700 shrink-0" />
+            <span>
+              Editing Completed Bill: <span className="font-mono underline">{editingInvoiceNumber}</span> — Saving will atomically adjust stock &amp; ledger under the same invoice number.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleCancelEditBill}
+            className="px-2.5 py-1 bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 font-bold rounded-lg transition cursor-pointer"
+          >
+            Cancel Edit
+          </button>
+        </div>
+      )}
 
       {/* Main Billing Grid */}
       <div className="flex-1 flex overflow-hidden min-w-0">
@@ -1401,7 +1534,7 @@ export const PosBillingPage: React.FC = () => {
                 className="py-2.5 px-3 bg-emerald-600 text-white rounded-lg font-bold flex items-center justify-center space-x-1 hover:bg-emerald-700 disabled:opacity-50 transition shadow"
               >
                 <CreditCard className="w-4 h-4" />
-                <span>Pay / Checkout</span>
+                <span>{editingSaleId ? 'Update Bill' : 'Pay / Checkout'}</span>
               </button>
             </div>
           </div>
@@ -1414,8 +1547,10 @@ export const PosBillingPage: React.FC = () => {
           <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 border border-slate-200 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h3 className="text-base font-bold text-slate-900">Process Bill Payment</h3>
-                <p className="text-xs text-slate-500">Payable Amount: ₹{grandTotal.toLocaleString('en-IN')}</p>
+                <h3 className="text-base font-bold text-slate-900">
+                  {editingSaleId ? `Update Bill Payment (${editingInvoiceNumber})` : 'Process Bill Payment'}
+                </h3>
+                <p className="text-xs text-slate-500">Payable Amount: ₹{grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
               </div>
               <button onClick={() => setShowPaymentModal(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
@@ -1477,12 +1612,32 @@ export const PosBillingPage: React.FC = () => {
                   </button>
                 </div>
 
-                {cashTendered >= grandTotal && (
-                  <div className="p-3 bg-emerald-100 border border-emerald-200 rounded-lg text-emerald-900 font-bold flex justify-between items-center text-sm">
-                    <span>Change to Return:</span>
-                    <span className="text-xl">₹{(cashTendered - grandTotal).toFixed(2)}</span>
-                  </div>
-                )}
+                {(() => {
+                  const given = Number(cashTendered) || 0;
+                  const diff = Math.round((given - grandTotal) * 100) / 100;
+                  if (diff < 0) {
+                    return (
+                      <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-amber-900 font-bold flex justify-between items-center text-sm">
+                        <span>Remaining Balance Due:</span>
+                        <span className="text-xl text-rose-700 font-mono">₹{Math.abs(diff).toFixed(2)}</span>
+                      </div>
+                    );
+                  }
+                  if (diff > 0) {
+                    return (
+                      <div className="p-3 bg-emerald-100 border border-emerald-200 rounded-lg text-emerald-900 font-bold flex justify-between items-center text-sm">
+                        <span>Change to Return:</span>
+                        <span className="text-xl font-mono">₹{diff.toFixed(2)}</span>
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-800 font-bold flex justify-between items-center text-sm">
+                      <span>Remaining / Change:</span>
+                      <span className="text-base font-mono">₹0.00 (Exact Paid)</span>
+                    </div>
+                  );
+                })()}
               </div>
             )}
 
@@ -1532,9 +1687,34 @@ export const PosBillingPage: React.FC = () => {
                     />
                   </div>
                 </div>
-                <div className="text-right text-[11px] font-semibold text-slate-600">
-                  Total Allocated: ₹{Number(splitCash) + Number(splitUpi)} / ₹{grandTotal}
-                </div>
+                {(() => {
+                  const totalSplit = Math.round(((Number(splitCash) || 0) + (Number(splitUpi) || 0)) * 100) / 100;
+                  const splitDiff = Math.round((totalSplit - grandTotal) * 100) / 100;
+                  return (
+                    <div className="space-y-2">
+                      <div className="flex justify-between items-center text-[11px] font-semibold text-slate-600 px-1">
+                        <span>Total Given: ₹{totalSplit.toFixed(2)}</span>
+                        <span>Payable: ₹{grandTotal.toFixed(2)}</span>
+                      </div>
+                      {splitDiff < 0 ? (
+                        <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-amber-900 font-bold flex justify-between items-center text-xs">
+                          <span>Remaining Balance Due:</span>
+                          <span className="text-base text-rose-700 font-mono">₹{Math.abs(splitDiff).toFixed(2)}</span>
+                        </div>
+                      ) : splitDiff > 0 ? (
+                        <div className="p-2.5 bg-emerald-100 border border-emerald-200 rounded-lg text-emerald-900 font-bold flex justify-between items-center text-xs">
+                          <span>Change to Return:</span>
+                          <span className="text-base font-mono">₹{splitDiff.toFixed(2)}</span>
+                        </div>
+                      ) : (
+                        <div className="p-2 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-800 font-bold flex justify-between items-center text-xs">
+                          <span>Remaining Balance:</span>
+                          <span className="font-mono">₹0.00 (Exact)</span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             )}
 
@@ -1635,7 +1815,7 @@ export const PosBillingPage: React.FC = () => {
                 className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs flex items-center space-x-2 shadow-lg disabled:opacity-50"
               >
                 {isSubmitting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                <span>Confirm & Print Bill</span>
+                <span>{editingSaleId ? 'Update & Print Bill' : 'Confirm & Print Bill'}</span>
               </button>
             </div>
           </div>
@@ -1705,6 +1885,7 @@ export const PosBillingPage: React.FC = () => {
         <A4InvoiceModal
           invoice={lastInvoice}
           autoPrint={autoPrintInvoice}
+          onEditBill={(inv) => handleStartEditBill(inv)}
           onReturnOrExchange={(inv) => {
             setShowInvoiceModal(false);
             setAutoPrintInvoice(false);
@@ -1797,6 +1978,16 @@ export const PosBillingPage: React.FC = () => {
                       </span>
                     </td>
                     <td className="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
+                      {s.statusName !== 'Cancelled' && s.statusName !== 'Refunded' && s.statusName !== 'PartiallyRefunded' && Number(s.returnedAmount || 0) <= 0 && (
+                        <button
+                          onClick={() => handleStartEditBill(s)}
+                          className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded font-bold text-[11px] inline-flex items-center space-x-1 cursor-pointer"
+                          title="Edit Bill"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
+                      )}
                       {s.statusName !== 'Cancelled' && s.statusName !== 'Refunded' && (
                         <button
                           onClick={() => {
@@ -1811,6 +2002,13 @@ export const PosBillingPage: React.FC = () => {
                           <span>Return</span>
                         </button>
                       )}
+                      <button
+                        onClick={() => setWhatsAppTargetSale(s)}
+                        className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded cursor-pointer"
+                        title="Share via WhatsApp"
+                      >
+                        <MessageCircle className="w-4 h-4" />
+                      </button>
                       <button
                         onClick={() => {
                           setLastInvoice(s);
@@ -1880,6 +2078,17 @@ export const PosBillingPage: React.FC = () => {
         branchId={selectedBranchId || null}
         companyName={selectedBranch?.companyName || null}
       />
+
+      {whatsAppTargetSale && (
+        <WhatsAppShareModal
+          isOpen={!!whatsAppTargetSale}
+          onClose={() => setWhatsAppTargetSale(null)}
+          title={`Share ${whatsAppTargetSale.invoiceNumber} via WhatsApp`}
+          customerLabel={`${whatsAppTargetSale.customerName || 'Walk-in Customer'} • ₹${Number(whatsAppTargetSale.grandTotal || 0).toFixed(2)}`}
+          defaultPhone={whatsAppTargetSale.customerPhone || ''}
+          initialMessage={formatInvoiceWhatsAppMessage(whatsAppTargetSale)}
+        />
+      )}
     </div>
   );
 };

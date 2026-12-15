@@ -176,6 +176,30 @@ public class CustomerService : ICustomerService
             ? request.BillingAddress.Trim()
             : request.Address?.Trim();
 
+        var resolvedDeliveryAddress = !string.IsNullOrWhiteSpace(request.DeliveryAddress)
+            ? request.DeliveryAddress.Trim()
+            : (!string.IsNullOrWhiteSpace(primaryBillingAddress) ? primaryBillingAddress : request.RegisteredAddress?.Trim());
+
+        var normalizedPhone = request.Phone.Trim();
+        if (_context != null)
+        {
+            var duplicateCustomer = await _context.Customers
+                .AsNoTracking()
+                .FirstOrDefaultAsync(c =>
+                    c.TenantId == tenantId &&
+                    !c.IsDeleted &&
+                    c.IsActive &&
+                    (c.Phone == normalizedPhone ||
+                     (!string.IsNullOrWhiteSpace(normalizedGstin) && c.GSTIN == normalizedGstin)),
+                    cancellationToken);
+
+            if (duplicateCustomer != null)
+            {
+                throw new InvalidOperationException(
+                    $"Customer '{duplicateCustomer.Name}' ({duplicateCustomer.Code}) already exists in the centralized directory with this phone or GSTIN. Please reuse the existing customer.");
+            }
+        }
+
         var stateCode = !string.IsNullOrWhiteSpace(request.StateCode)
             ? request.StateCode.Trim()
             : (!string.IsNullOrWhiteSpace(normalizedGstin) && normalizedGstin.Length >= 2 ? normalizedGstin[..2] : null);
@@ -192,12 +216,12 @@ public class CustomerService : ICustomerService
                 ? (!string.IsNullOrWhiteSpace(normalizedGstin) ? CustomerType.RegisteredB2B : CustomerType.UnregisteredRetail)
                 : request.CustomerType,
             ContactPerson = request.ContactPerson?.Trim(),
-            Phone = request.Phone.Trim(),
+            Phone = normalizedPhone,
             Email = request.Email?.Trim(),
             GSTIN = string.IsNullOrWhiteSpace(normalizedGstin) ? null : normalizedGstin,
             RegisteredAddress = request.RegisteredAddress?.Trim(),
             Address = primaryBillingAddress,
-            DeliveryAddress = request.DeliveryAddress?.Trim(),
+            DeliveryAddress = resolvedDeliveryAddress,
             District = request.District?.Trim(),
             City = request.City?.Trim(),
             State = request.State?.Trim(),
@@ -260,11 +284,14 @@ public class CustomerService : ICustomerService
         customer.Phone = request.Phone.Trim();
         customer.Email = request.Email?.Trim();
         customer.GSTIN = string.IsNullOrWhiteSpace(normalizedGstin) ? null : normalizedGstin;
-        customer.RegisteredAddress = request.RegisteredAddress?.Trim();
-        customer.Address = !string.IsNullOrWhiteSpace(request.BillingAddress)
+        var updatedBilling = !string.IsNullOrWhiteSpace(request.BillingAddress)
             ? request.BillingAddress.Trim()
             : request.Address?.Trim();
-        customer.DeliveryAddress = request.DeliveryAddress?.Trim();
+        customer.RegisteredAddress = request.RegisteredAddress?.Trim();
+        customer.Address = updatedBilling;
+        customer.DeliveryAddress = !string.IsNullOrWhiteSpace(request.DeliveryAddress)
+            ? request.DeliveryAddress.Trim()
+            : (!string.IsNullOrWhiteSpace(updatedBilling) ? updatedBilling : customer.RegisteredAddress);
         customer.District = request.District?.Trim();
         customer.City = request.City?.Trim();
         customer.State = request.State?.Trim();

@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import api from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { WhatsAppShareModal } from '../../components/WhatsAppShareModal';
+import { formatReportWhatsAppMessage, OWNER_WHATSAPP_PHONE } from '../../utils/whatsapp';
 import {
   BarChart3,
   Download,
@@ -11,6 +13,7 @@ import {
   Building2,
   ListChecks,
   FileText,
+  MessageCircle,
 } from 'lucide-react';
 import {
   EstimateReportsDto,
@@ -39,6 +42,7 @@ export const EstimateReportsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
 
   const loadReports = useCallback(async () => {
     setLoading(true);
@@ -118,6 +122,14 @@ export const EstimateReportsPage: React.FC = () => {
           </p>
         </div>
         <div className="flex items-center space-x-2">
+          <button
+            type="button"
+            onClick={() => setShowWhatsAppModal(true)}
+            className="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-800 text-xs font-bold flex items-center space-x-1.5 cursor-pointer"
+          >
+            <MessageCircle className="w-4 h-4 text-emerald-600" />
+            <span>Share WhatsApp</span>
+          </button>
           <button
             onClick={() => handleExport('csv')}
             disabled={exporting}
@@ -378,6 +390,28 @@ export const EstimateReportsPage: React.FC = () => {
           </table>
         )}
       </div>
+      {showWhatsAppModal && (
+        <WhatsAppShareModal
+          isOpen={showWhatsAppModal}
+          onClose={() => setShowWhatsAppModal(false)}
+          title="Share Estimate Report on WhatsApp"
+          customerLabel="Proprietor / Sales Manager"
+          defaultPhone={OWNER_WHATSAPP_PHONE}
+          initialMessage={formatReportWhatsAppMessage({
+            title: 'Estimate / Quotation Summary Report',
+            scopeLabel: user?.branches?.find((b) => b.branchId === branchFilter)?.branchName || 'All Authorized Branches',
+            periodLabel: fromDate || toDate ? `${fromDate || '...'} to ${toDate || '...'}` : 'All Dates',
+            highlights: reports
+              ? [
+                  `Total Estimates: *${reports.summary.totalEstimates}*`,
+                  `Pending (Draft/Sent): ${reports.summary.draftCount + reports.summary.sentCount}`,
+                  `Accepted: ${reports.summary.acceptedCount} | Converted: *${reports.summary.convertedCount}*`,
+                  `*Total Quoted Value: ${formatInr(reports.summary.totalEstimateValue)}*`,
+                ]
+              : ['Estimate report summary'],
+          })}
+        />
+      )}
     </div>
   );
 };

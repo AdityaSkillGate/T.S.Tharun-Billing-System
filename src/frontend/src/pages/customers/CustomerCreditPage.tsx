@@ -3,6 +3,8 @@ import { useAuth } from '../../context/AuthContext';
 import api from '../../api/client';
 import CustomerFormModal from '../../components/CustomerFormModal';
 import GstinHistoryModal from '../../components/GstinHistoryModal';
+import { WhatsAppShareModal } from '../../components/WhatsAppShareModal';
+import { formatCustomerDueWhatsAppMessage } from '../../utils/whatsapp';
 import { getVerificationBadgeStyle, CustomerRecord } from '../../utils/gstin';
 import {
   Users,
@@ -23,7 +25,8 @@ import {
   History,
   ArrowDownLeft,
   Sliders,
-  Wallet
+  Wallet,
+  MessageCircle
 } from 'lucide-react';
 
 interface CustomerSummary {
@@ -188,6 +191,7 @@ export const CustomerCreditPage: React.FC = () => {
   const [editingCustomer, setEditingCustomer] = useState<CustomerRecord | null>(null);
   const [showGstinHistoryModal, setShowGstinHistoryModal] = useState<boolean>(false);
   const [historyCustomer, setHistoryCustomer] = useState<CustomerRecord | null>(null);
+  const [whatsAppCustomer, setWhatsAppCustomer] = useState<any | null>(null);
 
   // Active selected entity for modals
   const [selectedCustomer, setSelectedCustomer] = useState<any | null>(null);
@@ -803,6 +807,14 @@ export const CustomerCreditPage: React.FC = () => {
                                 title="View Customer Statement"
                               >
                                 Statement
+                              </button>
+
+                              <button
+                                onClick={() => setWhatsAppCustomer(c)}
+                                className="p-1 text-emerald-600 hover:bg-emerald-50 rounded transition cursor-pointer"
+                                title="Send WhatsApp Due Reminder"
+                              >
+                                <MessageCircle className="w-3.5 h-3.5" />
                               </button>
 
                               <button
@@ -1477,6 +1489,21 @@ export const CustomerCreditPage: React.FC = () => {
               </div>
               <div className="flex items-center gap-2">
                 <button
+                  onClick={() => {
+                    if (selectedCustomer) {
+                      setWhatsAppCustomer({
+                        ...selectedCustomer,
+                        companyName: statementData?.companyName,
+                        outstandingBalance: statementData?.closingBalance ?? selectedCustomer.outstandingBalance,
+                      });
+                    }
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 text-white hover:bg-emerald-700 rounded-lg text-xs font-semibold transition cursor-pointer"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>WhatsApp</span>
+                </button>
+                <button
                   onClick={() => window.print()}
                   className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg text-xs font-semibold transition"
                 >
@@ -1818,6 +1845,23 @@ export const CustomerCreditPage: React.FC = () => {
         customerName={historyCustomer?.name}
         companyId={historyCustomer?.companyId || user?.branches?.find((b) => b.branchId === selectedBranchId)?.companyId || null}
       />
+
+      {whatsAppCustomer && (
+        <WhatsAppShareModal
+          isOpen={!!whatsAppCustomer}
+          onClose={() => setWhatsAppCustomer(null)}
+          title={`WhatsApp Khata Statement: ${whatsAppCustomer.name}`}
+          customerLabel={whatsAppCustomer.companyName || whatsAppCustomer.name}
+          defaultPhone={whatsAppCustomer.phone || ''}
+          initialMessage={formatCustomerDueWhatsAppMessage({
+            customerName: whatsAppCustomer.name,
+            phone: whatsAppCustomer.phone || undefined,
+            branchOrCompany: whatsAppCustomer.companyName || 'T.S. Tharun Paints / UniTech',
+            netBalance: Number(whatsAppCustomer.outstandingBalance ?? whatsAppCustomer.totalOutstandingBalance ?? 0),
+            creditLimit: Number(whatsAppCustomer.creditLimit || 0),
+          })}
+        />
+      )}
     </div>
   );
 };

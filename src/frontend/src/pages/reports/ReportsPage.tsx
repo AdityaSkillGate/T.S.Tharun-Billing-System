@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import api from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { A4InvoiceModal } from '../../components/A4InvoiceModal';
+import { WhatsAppShareModal } from '../../components/WhatsAppShareModal';
+import { formatReportWhatsAppMessage, OWNER_WHATSAPP_PHONE } from '../../utils/whatsapp';
 import {
   FileText,
   Download,
@@ -10,7 +12,8 @@ import {
   Building,
   Users,
   RefreshCw,
-  Printer
+  Printer,
+  MessageCircle
 } from 'lucide-react';
 
 interface SalesReportRow {
@@ -147,6 +150,77 @@ export const ReportsPage: React.FC = () => {
   // A4 Invoice View Modal State
   const [selectedInvoiceForA4, setSelectedInvoiceForA4] = useState<any | null>(null);
   const [loadingInvoiceId, setLoadingInvoiceId] = useState<string | null>(null);
+  const [showReportWhatsAppModal, setShowReportWhatsAppModal] = useState<boolean>(false);
+
+  const buildReportWhatsAppText = () => {
+    const scopeCompany =
+      availableCompanies.find((c) => c.id === reportCompanyId)?.name || 'All Companies';
+    const scopeBranch =
+      user?.branches?.find((b) => b.branchId === reportBranchId)?.branchName || 'All Branches';
+    const scopeLabel = `${scopeCompany} • ${scopeBranch}`;
+    const periodLabel = `${fromDate} to ${toDate}`;
+
+    if (activeTab === 'sales') {
+      const totalGross = salesData.reduce((s, r) => s + Number(r.grandTotal || 0), 0);
+      const totalTaxable = salesData.reduce((s, r) => s + Number(r.taxableAmount || 0), 0);
+      const totalTax = salesData.reduce((s, r) => s + Number(r.totalTaxAmount || 0), 0);
+      const topBills = salesData
+        .slice(0, 8)
+        .map((r) => `• ${r.invoiceNumber}: ${r.customerName} — ₹${Number(r.grandTotal).toFixed(2)}`);
+      return formatReportWhatsAppMessage({
+        title: 'Sales Register Summary',
+        scopeLabel,
+        periodLabel,
+        highlights: [
+          `Total Invoices: *${salesData.length}*`,
+          `Taxable Value: ₹${totalTaxable.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
+          `Total GST: ₹${totalTax.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
+          `*Total Sales Revenue: ₹${totalGross.toLocaleString('en-IN', { minimumFractionDigits: 2 })}*`,
+          ...(topBills.length > 0 ? ['', '*Recent Bills:*', ...topBills] : []),
+        ],
+      });
+    }
+
+    if (activeTab === 'inventory') {
+      const totalCost = inventoryData.reduce((s, r) => s + Number(r.totalCostValue || 0), 0);
+      const totalRetail = inventoryData.reduce((s, r) => s + Number(r.totalRetailValue || 0), 0);
+      const totalUnits = inventoryData.reduce((s, r) => s + Number(r.currentStock || 0), 0);
+      return formatReportWhatsAppMessage({
+        title: 'Inventory Valuation Summary',
+        scopeLabel,
+        highlights: [
+          `Active SKUs: *${inventoryData.length}*`,
+          `Total Stock Units: ${totalUnits.toLocaleString('en-IN')}`,
+          `Total Cost Valuation: ₹${totalCost.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
+          `*Total Retail Valuation: ₹${totalRetail.toLocaleString('en-IN', { minimumFractionDigits: 2 })}*`,
+        ],
+      });
+    }
+
+    if (activeTab === 'gst' && gstData) {
+      return formatReportWhatsAppMessage({
+        title: 'GST Summary (GSTR-1)',
+        scopeLabel: gstData.companyName ? `${gstData.companyName} (${gstData.gstin || 'Consolidated'})` : scopeLabel,
+        periodLabel: gstData.period || periodLabel,
+        highlights: [
+          `Tax Invoices Filed: *${gstData.totalInvoices}*`,
+          `Taxable Value: ₹${gstData.totalTaxableAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
+          `CGST Collected: ₹${gstData.totalCgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
+          `SGST Collected: ₹${gstData.totalSgstAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
+          `*Total GST Liability: ₹${gstData.totalTaxCollected.toLocaleString('en-IN', { minimumFractionDigits: 2 })}*`,
+        ],
+      });
+    }
+
+    return formatReportWhatsAppMessage({
+      title: 'Receivables & Payables Summary',
+      scopeLabel,
+      highlights: [
+        `*Total Customer Receivables: ₹${(outstandingData?.totalReceivableFromCustomers || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}* (${outstandingData?.customersDue.length || 0} accounts)`,
+        `*Total Supplier Payables: ₹${(outstandingData?.totalPayableToSuppliers || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}* (${outstandingData?.suppliersDue.length || 0} accounts)`,
+      ],
+    });
+  };
 
   const handleViewA4Invoice = async (saleId: string) => {
     setLoadingInvoiceId(saleId);
@@ -329,6 +403,15 @@ export const ReportsPage: React.FC = () => {
             }`}
           >
             Outstandings
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowReportWhatsAppModal(true)}
+            className="ml-2 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold flex items-center space-x-1.5 transition shadow-xs cursor-pointer"
+            title="Share current report summary via WhatsApp"
+          >
+            <MessageCircle className="w-3.5 h-3.5" />
+            <span>WhatsApp</span>
           </button>
         </div>
       </div>
@@ -816,6 +899,17 @@ export const ReportsPage: React.FC = () => {
         <A4InvoiceModal
           invoice={selectedInvoiceForA4}
           onClose={() => setSelectedInvoiceForA4(null)}
+        />
+      )}
+
+      {showReportWhatsAppModal && (
+        <WhatsAppShareModal
+          isOpen={showReportWhatsAppModal}
+          onClose={() => setShowReportWhatsAppModal(false)}
+          title={`Share ${activeTab.toUpperCase()} Report on WhatsApp`}
+          customerLabel="Proprietor / Branch Manager"
+          defaultPhone={OWNER_WHATSAPP_PHONE}
+          initialMessage={buildReportWhatsAppText()}
         />
       )}
     </div>

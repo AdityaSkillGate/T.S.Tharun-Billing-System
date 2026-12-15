@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import BrandLogo from '../../components/BrandLogo';
-import { Building2, Lock, User, AlertCircle, ArrowRight, MapPin } from 'lucide-react';
+import { Lock, User, AlertCircle, ArrowRight } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
@@ -35,11 +35,6 @@ export const LoginPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const setCredentials = (u: string, p: string) => {
-    setUsername(u);
-    setPassword(p);
   };
 
   return (
@@ -106,62 +101,6 @@ export const LoginPage: React.FC = () => {
             {!isLoading && <ArrowRight className="w-4 h-4" />}
           </button>
         </form>
-
-        {/* Dedicated Branch & Role Logins */}
-        <div className="mt-8 pt-5 border-t border-slate-100">
-          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider text-center mb-3">
-            Quick Login by Branch & Role
-          </p>
-
-          <div className="space-y-2">
-            {/* Owner: All 5 Branches */}
-            <button
-              type="button"
-              onClick={() => setCredentials('tharunadmin', 'TharunOwner@123')}
-              className="w-full text-left p-2.5 rounded-xl border border-indigo-200 hover:bg-indigo-50/60 transition flex items-center justify-between cursor-pointer"
-            >
-              <div className="flex items-center space-x-2.5">
-                <span className="p-1.5 bg-indigo-100 text-indigo-700 rounded-lg">
-                  <Building2 className="w-4 h-4" />
-                </span>
-                <div>
-                  <div className="text-xs font-bold text-slate-800">Store Proprietor (All 5 Branches · Both Companies)</div>
-                  <div className="text-[10px] text-slate-500 font-mono">Click to fill owner credentials</div>
-                </div>
-              </div>
-              <span className="text-[10px] bg-indigo-600 text-white font-semibold px-2 py-0.5 rounded-full">
-                Owner
-              </span>
-            </button>
-
-            {/* Company Cashiers */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setCredentials('tharuncashier', 'Cashier@123')}
-                className="text-left p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 transition cursor-pointer"
-              >
-                <div className="flex items-center space-x-1.5 text-xs font-bold text-slate-800">
-                  <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>T.S. Tharun Paints Cashier</span>
-                </div>
-                <div className="text-[10px] text-emerald-700 font-semibold mt-0.5">TSTP-SKL · TSTP-VLG</div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setCredentials('unitechcashier', 'Cashier@123')}
-                className="text-left p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 transition cursor-pointer"
-              >
-                <div className="flex items-center space-x-1.5 text-xs font-bold text-slate-800">
-                  <MapPin className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                  <span>UniTech Chemicals Cashier</span>
-                </div>
-                <div className="text-[10px] text-indigo-700 font-semibold mt-0.5">UT-MDU · UT-TNV · UT-SKL</div>
-              </button>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   );

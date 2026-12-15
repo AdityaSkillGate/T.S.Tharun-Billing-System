@@ -60,6 +60,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setUser(userData);
           localStorage.setItem('aditya_pos_user', JSON.stringify(userData));
 
+          if (userData.isSuperAdmin && userData.tenantId && !localStorage.getItem('aditya_selected_tenant_id')) {
+            localStorage.setItem('aditya_selected_tenant_id', userData.tenantId);
+          }
+
           // Validate and restore authorized branch context on page refresh
           if (userData.branches && userData.branches.length > 0) {
             const savedBranchId = localStorage.getItem('aditya_selected_branch_id');
@@ -103,6 +107,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem('aditya_pos_token', accessToken);
     localStorage.setItem('aditya_pos_user', JSON.stringify(loggedInUser));
 
+    if (loggedInUser.isSuperAdmin && loggedInUser.tenantId) {
+      localStorage.setItem('aditya_selected_tenant_id', loggedInUser.tenantId);
+    } else {
+      localStorage.removeItem('aditya_selected_tenant_id');
+    }
+
     if (loggedInUser.branches?.length > 0) {
       if (loggedInUser.branches.length > 1) {
         // Multi-branch user (Store Owner / Admin): default to ALL BRANCHES so they see consolidated sales across all branches!
@@ -125,6 +135,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.removeItem('aditya_pos_user');
     localStorage.removeItem('aditya_selected_branch_id');
     localStorage.removeItem('aditya_selected_tenant_id');
+    if (window.location.hash) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
   };
 
   const selectedBranch = user?.branches?.find((b) => b.branchId === selectedBranchId) || null;
@@ -146,6 +159,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         activeCompanyName,
         activeCompanyGstin,
         setSelectedBranchId: (id) => {
+          // Single-branch counter logins remain locked to their sole authorized branch
+          if (user?.branches?.length === 1) {
+            const soleBranchId = user.branches[0].branchId;
+            setSelectedBranchId(soleBranchId);
+            localStorage.setItem('aditya_selected_branch_id', soleBranchId);
+            return;
+          }
           setSelectedBranchId(id);
           if (id) {
             localStorage.setItem('aditya_selected_branch_id', id);

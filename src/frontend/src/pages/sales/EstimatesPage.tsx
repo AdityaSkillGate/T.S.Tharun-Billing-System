@@ -214,8 +214,9 @@ export const EstimatesPage: React.FC<{ onNavigateToReports?: () => void }> = ({
     setFormCustomerTradeName(c.tradeName || '');
     setFormCustomerPhone(c.phone || '');
     setFormCustomerGstin(c.gstin || '');
-    setFormCustomerBillingAddr(c.billingAddress || c.registeredAddress || c.address || '');
-    setFormCustomerDeliveryAddr(c.deliveryAddress || '');
+    const billing = c.billingAddress || c.registeredAddress || c.address || '';
+    setFormCustomerBillingAddr(billing);
+    setFormCustomerDeliveryAddr(c.deliveryAddress?.trim() ? c.deliveryAddress : billing);
     setFormCustomerState(c.state || 'Tamil Nadu');
     setCustomerSearch('');
     setCustomerResults([]);
@@ -343,7 +344,7 @@ export const EstimatesPage: React.FC<{ onNavigateToReports?: () => void }> = ({
         customerPhone: formCustomerPhone.trim() || null,
         customerGstin: formCustomerGstin.trim().toUpperCase() || null,
         customerBillingAddress: formCustomerBillingAddr.trim() || null,
-        customerDeliveryAddress: formCustomerDeliveryAddr.trim() || null,
+        customerDeliveryAddress: formCustomerDeliveryAddr.trim() || formCustomerBillingAddr.trim() || null,
         customerState: formCustomerState.trim() || null,
         referenceNumber: formReference.trim() || null,
         termsAndConditions: formTerms.trim() || null,

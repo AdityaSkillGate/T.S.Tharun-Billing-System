@@ -240,14 +240,14 @@ public class EstimateService : IEstimateService
             SellerLegalName = branch.Company?.LegalName,
             SellerTradeName = branch.Company?.TradeName,
             SellerGstin = branch.Company?.GSTIN,
-            SellerAddress = !string.IsNullOrWhiteSpace(branch.AddressLine1)
-                ? string.Join(", ", new[] { branch.AddressLine1, branch.AddressLine2, branch.City, branch.Pincode }.Where(x => !string.IsNullOrWhiteSpace(x)))
-                : branch.Company?.AddressLine1,
-            SellerCity = branch.City ?? branch.Company?.City,
-            SellerState = branch.State ?? branch.Company?.State ?? "Tamil Nadu",
-            SellerStateCode = branch.StateCode ?? branch.Company?.StateCode ?? "33",
-            SellerPhone = branch.Phone ?? branch.Company?.Phone,
-            SellerEmail = branch.Email ?? branch.Company?.Email,
+            SellerAddress = branch.Company != null && !string.IsNullOrWhiteSpace(branch.Company.AddressLine1)
+                ? string.Join(", ", new[] { branch.Company.AddressLine1, branch.Company.AddressLine2, branch.Company.City, branch.Company.State, branch.Company.Pincode }.Where(x => !string.IsNullOrWhiteSpace(x)))
+                : string.Join(", ", new[] { branch.AddressLine1, branch.AddressLine2, branch.City, branch.Pincode }.Where(x => !string.IsNullOrWhiteSpace(x))),
+            SellerCity = branch.Company?.City ?? branch.City,
+            SellerState = branch.Company?.State ?? branch.State ?? "Tamil Nadu",
+            SellerStateCode = branch.Company?.StateCode ?? branch.StateCode ?? "33",
+            SellerPhone = branch.Company?.Phone ?? branch.Phone,
+            SellerEmail = branch.Company?.Email ?? branch.Email,
 
             CustomerName = customer?.Name ?? (string.IsNullOrWhiteSpace(request.CustomerName) ? "Walk-in Customer" : request.CustomerName.Trim()),
             CustomerLegalName = customer?.LegalName ?? request.CustomerLegalName?.Trim(),
@@ -259,7 +259,11 @@ public class EstimateService : IEstimateService
                 : (customer?.Address ?? customer?.RegisteredAddress),
             CustomerDeliveryAddress = !string.IsNullOrWhiteSpace(request.CustomerDeliveryAddress)
                 ? request.CustomerDeliveryAddress.Trim()
-                : customer?.DeliveryAddress,
+                : (!string.IsNullOrWhiteSpace(customer?.DeliveryAddress)
+                    ? customer.DeliveryAddress
+                    : (!string.IsNullOrWhiteSpace(request.CustomerBillingAddress)
+                        ? request.CustomerBillingAddress.Trim()
+                        : (customer?.Address ?? customer?.RegisteredAddress))),
             CustomerState = customer?.State ?? request.CustomerState?.Trim() ?? branch.State,
             CustomerStateCode = customer?.StateCode,
             CustomerVerificationStatusSnapshot = customer != null
@@ -346,12 +350,13 @@ public class EstimateService : IEstimateService
         estimate.CustomerTradeName = customer?.TradeName ?? request.CustomerTradeName?.Trim();
         estimate.CustomerPhone = customer?.Phone ?? request.CustomerPhone?.Trim();
         estimate.CustomerGstin = customer?.GSTIN ?? request.CustomerGstin?.Trim()?.ToUpper();
-        estimate.CustomerBillingAddress = !string.IsNullOrWhiteSpace(request.CustomerBillingAddress)
+        var updatedEstBilling = !string.IsNullOrWhiteSpace(request.CustomerBillingAddress)
             ? request.CustomerBillingAddress.Trim()
             : (customer?.Address ?? customer?.RegisteredAddress);
+        estimate.CustomerBillingAddress = updatedEstBilling;
         estimate.CustomerDeliveryAddress = !string.IsNullOrWhiteSpace(request.CustomerDeliveryAddress)
             ? request.CustomerDeliveryAddress.Trim()
-            : customer?.DeliveryAddress;
+            : (!string.IsNullOrWhiteSpace(customer?.DeliveryAddress) ? customer.DeliveryAddress : updatedEstBilling);
         estimate.CustomerState = customer?.State ?? request.CustomerState?.Trim() ?? branch.State;
         estimate.CustomerStateCode = customer?.StateCode;
         estimate.CustomerVerificationStatusSnapshot = customer != null
@@ -1182,7 +1187,9 @@ public class EstimateService : IEstimateService
             CompanyLegalName = e.SellerLegalName ?? company?.LegalName,
             CompanyTradeName = e.SellerTradeName ?? company?.TradeName,
             CompanyGstin = e.SellerGstin ?? company?.GSTIN,
-            CompanyAddress = e.SellerAddress ?? company?.AddressLine1,
+            CompanyAddress = company != null && !string.IsNullOrWhiteSpace(company.AddressLine1)
+                ? string.Join(", ", new[] { company.AddressLine1, company.AddressLine2, company.City, company.State, company.Pincode }.Where(x => !string.IsNullOrWhiteSpace(x)))
+                : (e.SellerAddress ?? string.Empty),
 
             EstimateNumber = e.EstimateNumber,
             FinancialYear = e.FinancialYear,

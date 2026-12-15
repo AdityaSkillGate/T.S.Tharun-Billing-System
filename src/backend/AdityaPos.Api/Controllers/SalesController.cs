@@ -39,6 +39,33 @@ public class SalesController : ControllerBase
         }
     }
 
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> UpdateSale(Guid id, [FromBody] CheckoutSaleRequest request)
+    {
+        try
+        {
+            var userId = _currentUserService.UserId ?? Guid.Empty;
+            var updated = await _saleService.UpdateSaleAsync(id, request, userId);
+            return Ok(updated);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     [HttpPost("hold")]
     public async Task<IActionResult> HoldSale([FromBody] CheckoutSaleRequest request)
     {

@@ -389,27 +389,55 @@ using (var scope = app.Services.CreateScope())
             await context.Database.MigrateAsync();
         }
 
-        var forceSeed = string.Equals(Environment.GetEnvironmentVariable("FORCE_SEED"), "true", StringComparison.OrdinalIgnoreCase);
-        var alreadyPopulated = !forceSeed
-            && await context.Tenants.IgnoreQueryFilters().AnyAsync()
-            && await context.Users.IgnoreQueryFilters().AnyAsync()
-            && await context.Products.IgnoreQueryFilters().AnyAsync()
-            && await context.BranchStocks.IgnoreQueryFilters().AnyAsync();
+        var resetRealCatalog = args.Contains("--reset-real-catalog", StringComparer.OrdinalIgnoreCase)
+            || string.Equals(Environment.GetEnvironmentVariable("RESET_REAL_CATALOG"), "true", StringComparison.OrdinalIgnoreCase);
 
-        if (!alreadyPopulated)
+        if (resetRealCatalog)
         {
-            var seeder = services.GetRequiredService<DatabaseSeeder>();
-            await seeder.SeedAsync();
-            logger.LogInformation("Database initialized and seeded successfully.");
+            var passwordHasher = services.GetRequiredService<IPasswordHasher>();
+            if (!await context.Tenants.IgnoreQueryFilters().AnyAsync())
+            {
+                var seeder = services.GetRequiredService<DatabaseSeeder>();
+                await seeder.SeedAsync();
+            }
+            var summary = await RealProductCatalogSeeder.PurgeSampleDataAndImportRealProductsAsync(context, passwordHasher, logger);
+            logger.LogInformation("Reset summary: {Products} products, {Variants} variants, {Stocks} 0-stock branch entries.",
+                summary.ProductsCreated, summary.VariantsCreated, summary.ZeroBranchStocksCreated);
+            if (args.Contains("--exit-after-reset", StringComparer.OrdinalIgnoreCase))
+            {
+                return;
+            }
         }
         else
         {
-            logger.LogInformation("Database already initialized; skipping startup seed checks.");
+            var forceSeed = string.Equals(Environment.GetEnvironmentVariable("FORCE_SEED"), "true", StringComparison.OrdinalIgnoreCase);
+            var alreadyPopulated = !forceSeed
+                && await context.Tenants.IgnoreQueryFilters().AnyAsync()
+                && await context.Users.IgnoreQueryFilters().AnyAsync()
+                && await context.Products.IgnoreQueryFilters().AnyAsync()
+                && await context.BranchStocks.IgnoreQueryFilters().AnyAsync();
+
+            var seeder = services.GetRequiredService<DatabaseSeeder>();
+            if (!alreadyPopulated)
+            {
+                await seeder.SeedAsync();
+                logger.LogInformation("Database initialized and seeded successfully.");
+            }
+            else
+            {
+                await seeder.EnsureProductionUsersAsync();
+                logger.LogInformation("Database already initialized; synced production counter accounts.");
+            }
         }
     }
     catch (Exception ex)
     {
         logger.LogError(ex, "Error while initializing the database.");
+        if (args.Contains("--exit-after-reset", StringComparer.OrdinalIgnoreCase))
+        {
+            Environment.ExitCode = 1;
+            return;
+        }
     }
 }
 

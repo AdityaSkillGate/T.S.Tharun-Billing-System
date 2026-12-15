@@ -15,11 +15,25 @@ public class TenantConfigurationsController : ControllerBase
 {
     private readonly AppDbContext _context;
     private readonly ICurrentUserService _currentUserService;
+    private readonly ICurrentTenantService? _currentTenantService;
 
-    public TenantConfigurationsController(AppDbContext context, ICurrentUserService currentUserService)
+    public TenantConfigurationsController(
+        AppDbContext context,
+        ICurrentUserService currentUserService,
+        ICurrentTenantService? currentTenantService = null)
     {
         _context = context;
         _currentUserService = currentUserService;
+        _currentTenantService = currentTenantService;
+    }
+
+    private Guid? ResolveTargetTenantId(Guid? explicitTenantId)
+    {
+        if (_currentUserService.IsSuperAdmin)
+        {
+            return explicitTenantId ?? _currentTenantService?.TenantId ?? _currentUserService.TenantId;
+        }
+        return _currentUserService.TenantId;
     }
 
     [HttpGet("templates")]
@@ -31,9 +45,7 @@ public class TenantConfigurationsController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<TenantConfigurationDto>> GetCurrentTenantConfiguration([FromQuery] Guid? tenantId)
     {
-        var targetTenantId = _currentUserService.IsSuperAdmin && tenantId.HasValue
-            ? tenantId.Value
-            : _currentUserService.TenantId;
+        var targetTenantId = ResolveTargetTenantId(tenantId);
 
         if (!targetTenantId.HasValue)
         {
@@ -116,9 +128,7 @@ public class TenantConfigurationsController : ControllerBase
     [HttpPut("modules")]
     public async Task<IActionResult> ToggleModule([FromBody] UpdateModuleToggleRequest request, [FromQuery] Guid? tenantId)
     {
-        var targetTenantId = _currentUserService.IsSuperAdmin && tenantId.HasValue
-            ? tenantId.Value
-            : _currentUserService.TenantId;
+        var targetTenantId = ResolveTargetTenantId(tenantId);
 
         if (!targetTenantId.HasValue) return BadRequest();
 
@@ -148,9 +158,7 @@ public class TenantConfigurationsController : ControllerBase
     [HttpPut("tax-settings")]
     public async Task<IActionResult> UpdateTaxSettings([FromBody] UpdateTaxSettingsRequest request, [FromQuery] Guid? tenantId)
     {
-        var targetTenantId = _currentUserService.IsSuperAdmin && tenantId.HasValue
-            ? tenantId.Value
-            : _currentUserService.TenantId;
+        var targetTenantId = ResolveTargetTenantId(tenantId);
 
         if (!targetTenantId.HasValue) return BadRequest();
 
@@ -181,9 +189,7 @@ public class TenantConfigurationsController : ControllerBase
     [HttpPut("branding")]
     public async Task<IActionResult> UpdateBranding([FromBody] UpdateBrandingRequest request, [FromQuery] Guid? tenantId)
     {
-        var targetTenantId = _currentUserService.IsSuperAdmin && tenantId.HasValue
-            ? tenantId.Value
-            : _currentUserService.TenantId;
+        var targetTenantId = ResolveTargetTenantId(tenantId);
 
         if (!targetTenantId.HasValue) return BadRequest();
 
@@ -215,9 +221,7 @@ public class TenantConfigurationsController : ControllerBase
     [HttpPut("inventory-settings")]
     public async Task<IActionResult> UpdateInventorySettings([FromBody] UpdateInventorySettingsRequest request, [FromQuery] Guid? tenantId)
     {
-        var targetTenantId = _currentUserService.IsSuperAdmin && tenantId.HasValue
-            ? tenantId.Value
-            : _currentUserService.TenantId;
+        var targetTenantId = ResolveTargetTenantId(tenantId);
 
         if (!targetTenantId.HasValue) return BadRequest();
 
@@ -244,6 +248,11 @@ public class TenantConfigurationsController : ControllerBase
     [HttpGet("database-storage")]
     public async Task<ActionResult<DatabaseStorageStatusDto>> GetDatabaseStorageStatus(CancellationToken cancellationToken)
     {
+        if (!_currentUserService.IsSuperAdmin)
+        {
+            return StatusCode(403, new { message = "Developer Super Admin authorization is required for database storage diagnostics." });
+        }
+
         var dto = await BuildDatabaseStorageStatusAsync(cancellationToken);
         return Ok(dto);
     }
@@ -251,13 +260,9 @@ public class TenantConfigurationsController : ControllerBase
     [HttpPost("database-storage/cleanup")]
     public async Task<ActionResult<DatabaseCleanupResultDto>> OptimizeDatabaseStorage(CancellationToken cancellationToken)
     {
-        var hasAdminRole = _currentUserService.IsSuperAdmin || _currentUserService.Roles.Any(r =>
-            r.Contains("Owner", StringComparison.OrdinalIgnoreCase) ||
-            r.Contains("Admin", StringComparison.OrdinalIgnoreCase) ||
-            r.Contains("Manager", StringComparison.OrdinalIgnoreCase));
-        if (!hasAdminRole)
+        if (!_currentUserService.IsSuperAdmin)
         {
-            return StatusCode(403, new { message = "Administrator or Proprietor permission is required to optimize database storage." });
+            return StatusCode(403, new { message = "Developer Super Admin authorization is required to optimize database storage." });
         }
 
         var before = await BuildDatabaseStorageStatusAsync(cancellationToken);

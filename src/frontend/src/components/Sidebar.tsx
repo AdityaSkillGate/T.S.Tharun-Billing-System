@@ -1,5 +1,6 @@
 import React from 'react';
 import { useAuth } from '../context/AuthContext';
+import { isViewAllowedForUser } from '../utils/roleAccess';
 import BrandLogo from './BrandLogo';
 import {
   Store,
@@ -16,7 +17,9 @@ import {
   ChevronRight,
   Users,
   Banknote,
-  RotateCcw
+  RotateCcw,
+  KeyRound,
+  Building2
 } from 'lucide-react';
 
 export type ViewType =
@@ -37,7 +40,9 @@ export type ViewType =
   | 'reconciliation'
   | 'reports'
   | 'import'
-  | 'organization';
+  | 'organization'
+  | 'users'
+  | 'tenants';
 
 interface SidebarProps {
   currentView: ViewType;
@@ -136,7 +141,21 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onSelectView }) =
       icon: Sliders,
       description: 'Branches, Tax, Rules',
     },
+    {
+      id: 'users' as ViewType,
+      label: 'User Logins (CRUD)',
+      icon: KeyRound,
+      description: 'Accounts, Passwords & Branches',
+    },
+    {
+      id: 'tenants' as ViewType,
+      label: 'Platform Tenants',
+      icon: Building2,
+      description: 'Multi-Tenant Platform Admin',
+    },
   ];
+
+  const visibleNavItems = navItems.filter((item) => isViewAllowedForUser(item.id, user));
 
 
 
@@ -180,7 +199,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onSelectView }) =
         </div>
 
         {/* Active Branch & Company Context Pill (Read-Only Summary) */}
-        {!user.isSuperAdmin && user.branches && user.branches.length > 0 && (
+        {user.branches && user.branches.length > 0 && (
           <div className="mt-3 pt-2.5 border-t border-slate-800/80">
             <div className="bg-slate-800/70 border border-slate-700/80 rounded-lg px-2.5 py-2 space-y-1">
               <div className="flex items-center justify-between">
@@ -207,13 +226,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onSelectView }) =
 
       {/* Navigation Menu Links */}
       <div className="flex-1 overflow-y-auto dark-scrollbar px-3 py-3 space-y-1">
-        {user.isSuperAdmin ? (
-          <div className="px-3 py-2 text-xs bg-amber-500/10 text-amber-400 border border-amber-500/20 rounded-xl mb-3 flex items-center space-x-2">
+        {user.isSuperAdmin && (
+          <div className="px-3 py-2 text-xs bg-amber-500/10 text-amber-400 border border-amber-500/20 rounded-xl mb-2 flex items-center space-x-2">
             <ShieldCheck className="w-4 h-4 shrink-0 text-amber-400" />
-            <span className="font-semibold uppercase tracking-wider text-[11px]">Super Admin Mode</span>
+            <span className="font-semibold uppercase tracking-wider text-[11px]">Super Admin · All Access</span>
           </div>
-        ) : (
-          navItems.map((item) => {
+        )}
+        {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const isActive = currentView === item.id;
 
@@ -288,8 +307,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onSelectView }) =
                 <ChevronRight className={`w-3.5 h-3.5 transition-transform ${isActive ? 'translate-x-0.5 opacity-90' : 'opacity-0 group-hover:opacity-60'}`} />
               </button>
             );
-          })
-        )}
+          })}
       </div>
 
       {/* User Profile & Logout Footer */}

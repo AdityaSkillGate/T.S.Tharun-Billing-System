@@ -1,5 +1,5 @@
-import React from 'react';
-import { Printer, X, FileCheck2, RotateCcw } from 'lucide-react';
+import React, { useState } from 'react';
+import { Printer, X, FileCheck2, RotateCcw, MessageCircle, Pencil } from 'lucide-react';
 import BrandLogo, {
   BillCompanyWordmark,
   formatBillCompanyName,
@@ -7,10 +7,13 @@ import BrandLogo, {
 } from './BrandLogo';
 import {
   BillBankQrSection,
+  BillItemsColGroup,
   BillPartnersStrip,
   OFFICIAL_BANK_DETAILS,
   printDocumentElement,
 } from './BillBankQrSection';
+import WhatsAppShareModal from './WhatsAppShareModal';
+import { formatInvoiceWhatsAppMessage } from '../utils/whatsapp';
 
 export interface SaleItem {
   id?: string;
@@ -131,6 +134,7 @@ interface A4InvoiceModalProps {
   onClose: () => void;
   autoPrint?: boolean;
   onReturnOrExchange?: (invoice: SaleInvoice) => void;
+  onEditBill?: (invoice: SaleInvoice) => void;
 }
 
 export function numberToWordsIndian(num: number): string {
@@ -197,8 +201,10 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
   onClose,
   autoPrint = false,
   onReturnOrExchange,
+  onEditBill,
 }) => {
   const items = invoice.items || [];
+  const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
 
   const handlePrint = () => {
     printDocumentElement(
@@ -265,6 +271,12 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
     invoice.statusName !== 'Cancelled' &&
     invoice.statusName !== 'Held' &&
     invoice.statusName !== 'Refunded';
+  const canEditBill =
+    Boolean(onEditBill) &&
+    Boolean(invoice.id) &&
+    invoice.statusName !== 'Cancelled' &&
+    invoice.statusName !== 'Held' &&
+    returnsList.length === 0;
 
   const invoiceDateObj = new Date(invoice.invoiceDate);
   const formattedDate = invoiceDateObj.toLocaleDateString('en-IN', {
@@ -285,6 +297,15 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
   ]
     .filter(Boolean)
     .join(', ');
+  const mainBranchAddress = invoice.companyAddress || branchAddressSummary;
+  const headerPhone = invoice.companyPhone || phone;
+  const headerEmail = invoice.companyEmail || email;
+  const dispatchFromLabel = [
+    branchName ? `${branchName}${invoice.branchCode ? ` (${invoice.branchCode})` : ''}` : '',
+    branchAddressSummary,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <div id="a4-modal-root" className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-[60] flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
@@ -329,9 +350,9 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
               position: static !important;
               width: 100% !important;
               max-width: 190mm !important;
-              min-height: 272mm !important;
+              min-height: 264mm !important;
               margin: 0 auto !important;
-              padding: 1.5mm !important;
+              padding: 4mm 2mm 2mm 2mm !important;
               border: none !important;
               box-shadow: none !important;
               border-radius: 0 !important;
@@ -348,7 +369,7 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
             }
             @page {
               size: A4 portrait;
-              margin: 10mm 10mm;
+              margin: 12mm 10mm 10mm 10mm;
             }
           }
         `}
@@ -377,13 +398,29 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center space-x-2.5">
+          <div className="flex items-center space-x-2">
+            {canEditBill && onEditBill && (
+              <button
+                onClick={() => onEditBill(invoice)}
+                className="px-3 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-xs flex items-center space-x-1.5 shadow-md transition cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>Edit Bill</span>
+              </button>
+            )}
+            <button
+              onClick={() => setShowWhatsAppModal(true)}
+              className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs flex items-center space-x-1.5 shadow-md transition cursor-pointer"
+            >
+              <MessageCircle className="w-3.5 h-3.5" />
+              <span>WhatsApp</span>
+            </button>
             {canReturn && onReturnOrExchange && (
               <button
                 onClick={() => onReturnOrExchange(invoice)}
-                className="px-3.5 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl text-xs flex items-center space-x-1.5 shadow-md transition cursor-pointer"
+                className="px-3 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl text-xs flex items-center space-x-1.5 shadow-md transition cursor-pointer"
               >
-                <RotateCcw className="w-4 h-4" />
+                <RotateCcw className="w-3.5 h-3.5" />
                 <span>Return / Exchange</span>
               </button>
             )}
@@ -409,7 +446,7 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
           {/* Compact Full-Page A4 Sheet Container */}
           <div
             id="a4-invoice-print-area"
-            className={`w-[210mm] max-w-full min-h-[272mm] mx-auto flex flex-col bg-white p-[7mm] shadow-xl border border-slate-300 text-[10px] leading-tight font-sans ${themeText}`}
+            className={`w-[210mm] max-w-full min-h-[264mm] mx-auto flex flex-col bg-white p-[7mm] pt-[8mm] shadow-xl border border-slate-300 text-[10px] leading-tight font-sans ${themeText}`}
           >
             {!gstin && isTaxInvoice && (
               <div className="mb-2 p-2 bg-amber-50 border border-amber-300 rounded text-amber-900 text-[10px] font-medium shrink-0">
@@ -442,9 +479,10 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
                     />
                     <BillCompanyWordmark brand={brandKey} centered />
                   </div>
-                  {branchAddressSummary && (
-                    <div className="text-[9px] leading-[1.25] mt-1 text-slate-700 text-center">
-                      {branchAddressSummary}
+                  {mainBranchAddress && (
+                    <div className="text-[8.75px] leading-[1.25] mt-1 text-slate-700 text-center">
+                      <span className="font-semibold">Main Office: </span>
+                      {mainBranchAddress}
                     </div>
                   )}
                 </div>
@@ -454,16 +492,16 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
                     <span className={themeMutedText}>Name : </span>
                     <strong className="font-bold">{OFFICIAL_BANK_DETAILS.contactName}</strong>
                   </div>
-                  {phone && (
+                  {headerPhone && (
                     <div>
                       <span className={themeMutedText}>Phone : </span>
-                      <strong className="font-semibold">{phone}</strong>
+                      <strong className="font-semibold">{headerPhone}</strong>
                     </div>
                   )}
-                  {email && (
+                  {headerEmail && (
                     <div className="break-all">
                       <span className={themeMutedText}>Email : </span>
-                      <strong className="font-medium">{email}</strong>
+                      <strong className="font-medium">{headerEmail}</strong>
                     </div>
                   )}
                 </div>
@@ -480,11 +518,9 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
                   />
                   <div className="min-w-0">
                     <BillCompanyWordmark brand={brandKey} />
-                    <div className="text-[9px] leading-[1.25] mt-0.5 text-slate-700 break-words">
-                      <span className="font-semibold">
-                        {branchName}{invoice.branchCode ? ` (${invoice.branchCode})` : ''}
-                      </span>
-                      {branchAddressSummary && <span>{' · '}{branchAddressSummary}</span>}
+                    <div className="text-[8.75px] leading-[1.25] mt-0.5 text-slate-700 break-words">
+                      <span className="font-semibold">Main Branch / Head Office: </span>
+                      {mainBranchAddress}
                     </div>
                   </div>
                 </div>
@@ -494,16 +530,16 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
                     <span className={themeMutedText}>Name : </span>
                     <strong className="font-bold">{OFFICIAL_BANK_DETAILS.contactName}</strong>
                   </div>
-                  {phone && (
+                  {headerPhone && (
                     <div>
                       <span className={themeMutedText}>Phone : </span>
-                      <strong className="font-semibold">{phone}</strong>
+                      <strong className="font-semibold">{headerPhone}</strong>
                     </div>
                   )}
-                  {email && (
+                  {headerEmail && (
                     <div className="break-all">
                       <span className={themeMutedText}>Email : </span>
-                      <strong className="font-medium">{email}</strong>
+                      <strong className="font-medium">{headerEmail}</strong>
                     </div>
                   )}
                 </div>
@@ -618,22 +654,38 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
                 </div>
               </div>
 
-              {/* Items Table: absorbs leftover A4 vertical height in center between items and Total row */}
-              <div className="flex-1 flex flex-col min-h-[75mm]">
-                <table className="w-full border-collapse text-[8.75px] leading-[1.2] flex-1" style={{ height: '100%' }}>
+              {/* Dispatch From Branch Strip */}
+              {dispatchFromLabel && (
+                <div className="px-2 py-1 bg-slate-50 text-[8.75px] leading-snug flex flex-wrap items-center justify-between gap-2 shrink-0">
+                  <div>
+                    <span className={`font-bold uppercase tracking-wider mr-1.5 ${themeMutedText}`}>Dispatch From :</span>
+                    <span className="font-semibold text-slate-900">{dispatchFromLabel}</span>
+                  </div>
+                  {phone && (
+                    <span className="font-mono text-[8.5px] text-slate-600 shrink-0">
+                      Branch Ph: {phone}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* Items Table: split into fixed-height Items, flex-1 Vertical Spacer, and fixed-height Total row so Print never stretches Total */}
+              <div className="flex-1 flex flex-col min-h-[70mm]">
+                <table className="w-full border-collapse table-fixed text-[8.75px] leading-[1.2] shrink-0">
+                  <BillItemsColGroup showDisc={hasAnyItemDiscount} showGst={isTaxInvoice} isInterState={isInterState} />
                   <thead>
                     <tr className={`bg-slate-100 text-slate-900 font-bold border-b ${borderClass}`}>
-                      <th rowSpan={isTaxInvoice ? 2 : 1} className={`py-1 px-1 text-center w-6 border-r ${borderClass}`}>Sr.</th>
+                      <th rowSpan={isTaxInvoice ? 2 : 1} className={`py-1 px-1 text-center border-r ${borderClass}`}>Sr.</th>
                       <th rowSpan={isTaxInvoice ? 2 : 1} className={`py-1 px-1.5 text-left border-r ${borderClass}`}>Name of Product / Service</th>
-                      <th rowSpan={isTaxInvoice ? 2 : 1} className={`py-1 px-1 text-center w-12 border-r ${borderClass}`}>HSN</th>
-                      <th rowSpan={isTaxInvoice ? 2 : 1} className={`py-1 px-1 text-right w-10 border-r ${borderClass}`}>Qty</th>
-                      <th rowSpan={isTaxInvoice ? 2 : 1} className={`py-1 px-1 text-center w-9 border-r ${borderClass}`}>Unit</th>
-                      <th rowSpan={isTaxInvoice ? 2 : 1} className={`py-1 px-1 text-right w-14 border-r ${borderClass}`}>Rate</th>
+                      <th rowSpan={isTaxInvoice ? 2 : 1} className={`py-1 px-1 text-center border-r ${borderClass}`}>HSN</th>
+                      <th rowSpan={isTaxInvoice ? 2 : 1} className={`py-1 px-1 text-right border-r ${borderClass}`}>Qty</th>
+                      <th rowSpan={isTaxInvoice ? 2 : 1} className={`py-1 px-1 text-center border-r ${borderClass}`}>Unit</th>
+                      <th rowSpan={isTaxInvoice ? 2 : 1} className={`py-1 px-1 text-right border-r ${borderClass}`}>Rate</th>
                       {hasAnyItemDiscount && (
-                        <th rowSpan={isTaxInvoice ? 2 : 1} className={`py-1 px-1 text-right w-12 border-r ${borderClass}`}>Disc</th>
+                        <th rowSpan={isTaxInvoice ? 2 : 1} className={`py-1 px-1 text-right border-r ${borderClass}`}>Disc</th>
                       )}
                       {isTaxInvoice && (
-                        <th rowSpan={2} className={`py-1 px-1 text-right w-14 border-r ${borderClass}`}>Taxable</th>
+                        <th rowSpan={2} className={`py-1 px-1 text-right border-r ${borderClass}`}>Taxable</th>
                       )}
                       {isTaxInvoice && !isInterState && (
                         <>
@@ -644,28 +696,28 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
                       {isTaxInvoice && isInterState && (
                         <th colSpan={2} className={`py-0.5 px-1 text-center border-r border-b ${borderClass}`}>IGST</th>
                       )}
-                      <th rowSpan={isTaxInvoice ? 2 : 1} className="py-1 px-1.5 text-right w-16">Total</th>
+                      <th rowSpan={isTaxInvoice ? 2 : 1} className="py-1 px-1.5 text-right">Total</th>
                     </tr>
                     {isTaxInvoice && (
                       <tr className={`bg-slate-100 text-slate-900 font-semibold text-[8px] border-b ${borderClass}`}>
                         {!isInterState ? (
                           <>
-                            <th className={`py-0.5 px-1 text-center w-7 border-l border-r ${borderClass}`}>%</th>
-                            <th className={`py-0.5 px-1 text-right w-12 border-r ${borderClass}`}>Amt</th>
-                            <th className={`py-0.5 px-1 text-center w-7 border-r ${borderClass}`}>%</th>
-                            <th className={`py-0.5 px-1 text-right w-12 border-r ${borderClass}`}>Amt</th>
+                            <th className={`py-0.5 px-1 text-center border-l border-r ${borderClass}`}>%</th>
+                            <th className={`py-0.5 px-1 text-right border-r ${borderClass}`}>Amt</th>
+                            <th className={`py-0.5 px-1 text-center border-r ${borderClass}`}>%</th>
+                            <th className={`py-0.5 px-1 text-right border-r ${borderClass}`}>Amt</th>
                           </>
                         ) : (
                           <>
-                            <th className={`py-0.5 px-1 text-center w-8 border-l border-r ${borderClass}`}>%</th>
-                            <th className={`py-0.5 px-1 text-right w-14 border-r ${borderClass}`}>Amt</th>
+                            <th className={`py-0.5 px-1 text-center border-l border-r ${borderClass}`}>%</th>
+                            <th className={`py-0.5 px-1 text-right border-r ${borderClass}`}>Amt</th>
                           </>
                         )}
                       </tr>
                     )}
                   </thead>
 
-                  <tbody className="divide-y divide-slate-200">
+                  <tbody className="divide-y divide-slate-200 border-b border-slate-200">
                     {items.map((item, idx) => {
                       const cgst = isTaxInvoice ? Number(item.cgstAmount ?? 0) : 0;
                       const sgst = isTaxInvoice ? Number(item.sgstAmount ?? 0) : 0;
@@ -692,7 +744,6 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
                       return (
                         <tr
                           key={item.id || idx}
-                          style={{ height: '1px' }}
                           className={`divide-x divide-slate-300 align-middle ${
                             isFullyReturned ? 'bg-rose-50/40 text-rose-800' : ''
                           }`}
@@ -753,41 +804,48 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
                         </tr>
                       );
                     })}
-
-                    {/* Expandable center space filler so Total & Footer stay pinned to bottom of A4 sheet */}
-                    <tr
-                      className="divide-x divide-slate-300 text-transparent select-none"
-                      style={{ height: '100%' }}
-                      aria-hidden="true"
-                    >
-                      <td className="py-1 px-1">&nbsp;</td>
-                      <td className="py-1 px-1.5">&nbsp;</td>
-                      <td className="py-1 px-1">&nbsp;</td>
-                      <td className="py-1 px-1">&nbsp;</td>
-                      <td className="py-1 px-1">&nbsp;</td>
-                      <td className="py-1 px-1">&nbsp;</td>
-                      {hasAnyItemDiscount && <td className="py-1 px-1">&nbsp;</td>}
-                      {isTaxInvoice && <td className="py-1 px-1">&nbsp;</td>}
-                      {isTaxInvoice && !isInterState && (
-                        <>
-                          <td className="py-1 px-1">&nbsp;</td>
-                          <td className="py-1 px-1">&nbsp;</td>
-                          <td className="py-1 px-1">&nbsp;</td>
-                          <td className="py-1 px-1">&nbsp;</td>
-                        </>
-                      )}
-                      {isTaxInvoice && isInterState && (
-                        <>
-                          <td className="py-1 px-1">&nbsp;</td>
-                          <td className="py-1 px-1">&nbsp;</td>
-                        </>
-                      )}
-                      <td className="py-1 px-1.5">&nbsp;</td>
-                    </tr>
                   </tbody>
+                </table>
 
-                  <tfoot>
-                    <tr className={`bg-slate-100 font-bold border-t ${borderClass} ${divideClass} divide-x`}>
+                {/* Dedicated expandable vertical-divider spacer so leftover A4 space stays strictly above Total row */}
+                <div className="flex-1 flex flex-col min-h-[8mm]">
+                  <table className="w-full border-collapse table-fixed flex-1" style={{ height: '100%' }}>
+                    <BillItemsColGroup showDisc={hasAnyItemDiscount} showGst={isTaxInvoice} isInterState={isInterState} />
+                    <tbody>
+                      <tr className="divide-x divide-slate-300 text-transparent select-none" style={{ height: '100%' }} aria-hidden="true">
+                        <td className="p-0">&nbsp;</td>
+                        <td className="p-0">&nbsp;</td>
+                        <td className="p-0">&nbsp;</td>
+                        <td className="p-0">&nbsp;</td>
+                        <td className="p-0">&nbsp;</td>
+                        <td className="p-0">&nbsp;</td>
+                        {hasAnyItemDiscount && <td className="p-0">&nbsp;</td>}
+                        {isTaxInvoice && <td className="p-0">&nbsp;</td>}
+                        {isTaxInvoice && !isInterState && (
+                          <>
+                            <td className="p-0">&nbsp;</td>
+                            <td className="p-0">&nbsp;</td>
+                            <td className="p-0">&nbsp;</td>
+                            <td className="p-0">&nbsp;</td>
+                          </>
+                        )}
+                        {isTaxInvoice && isInterState && (
+                          <>
+                            <td className="p-0">&nbsp;</td>
+                            <td className="p-0">&nbsp;</td>
+                          </>
+                        )}
+                        <td className="p-0">&nbsp;</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Compact non-stretching Totals Row */}
+                <table className={`w-full border-collapse table-fixed text-[8.75px] leading-[1.2] shrink-0 border-t ${borderClass}`}>
+                  <BillItemsColGroup showDisc={hasAnyItemDiscount} showGst={isTaxInvoice} isInterState={isInterState} />
+                  <tbody>
+                    <tr className={`bg-slate-100 font-bold ${divideClass} divide-x`}>
                       <td colSpan={3} className="py-1 px-1.5 text-right uppercase text-[8.5px]">
                         Total ({items.length} {items.length === 1 ? 'item' : 'items'})
                       </td>
@@ -822,7 +880,7 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
                         {Number(invoice.subTotal).toFixed(2)}
                       </td>
                     </tr>
-                  </tfoot>
+                  </tbody>
                 </table>
               </div>
 
@@ -979,12 +1037,22 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
                 </div>
               </div>
 
-              {/* Partner Brand Logos Strip (8 for T.S. Tharun Paints, 7 excluding Asian Paints for UniTech) */}
+              {/* Partner Brand Logos Strip */}
               <BillPartnersStrip brand={brandKey} />
             </div>
           </div>
         </div>
       </div>
+
+      <WhatsAppShareModal
+        isOpen={showWhatsAppModal}
+        onClose={() => setShowWhatsAppModal(false)}
+        title={`Share Invoice ${invoice.invoiceNumber}`}
+        defaultPhone={invoice.customerPhone}
+        customerLabel={invoice.customerName}
+        initialMessage={formatInvoiceWhatsAppMessage(invoice)}
+        onDownloadOrPrintPdf={handlePrint}
+      />
     </div>
   );
 };

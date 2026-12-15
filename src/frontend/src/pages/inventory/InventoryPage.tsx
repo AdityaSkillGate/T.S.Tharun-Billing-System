@@ -222,6 +222,8 @@ export const InventoryPage: React.FC = () => {
   const [adjNotes, setAdjNotes] = useState<string>('');
   const [adjError, setAdjError] = useState<string>('');
   const [adjSubmitting, setAdjSubmitting] = useState<boolean>(false);
+  const [adjProductSearch, setAdjProductSearch] = useState<string>('');
+  const [adjPickerOpen, setAdjPickerOpen] = useState<boolean>(false);
 
   // Form states for Transfer & Count
   const [destBranchId, setDestBranchId] = useState<string>('');
@@ -328,12 +330,14 @@ export const InventoryPage: React.FC = () => {
     }
   };
 
-  const handleOpenAdjustmentModal = (branchId?: string, variantId?: string) => {
+  const handleOpenAdjustmentModal = async (branchId?: string, variantId?: string) => {
     const matched = variantId
       ? consolidatedStock.find((s) => s.productVariantId === variantId)
       : undefined;
     setAdjBranchId(branchId || effectiveBranchId || user?.branches?.[0]?.branchId || '');
     setSelectedVariantId(variantId || '');
+    setAdjProductSearch('');
+    setAdjPickerOpen(!variantId);
     setAdjType(2);
     setAdjReason(2);
     setAdjQty(1);
@@ -343,12 +347,35 @@ export const InventoryPage: React.FC = () => {
     setAdjNotes('');
     setAdjError('');
     setShowAdjModal(true);
+
+    if (consolidatedStock.length === 0) {
+      try {
+        const res = await api.get('/inventory/consolidated');
+        setConsolidatedStock(res.data || []);
+      } catch (err) {
+        console.error('Failed to preload product variants for adjustment', err);
+      }
+    }
   };
 
   const selectedAdjVariant = React.useMemo(
     () => consolidatedStock.find((s) => s.productVariantId === selectedVariantId) || null,
     [consolidatedStock, selectedVariantId]
   );
+
+  const filteredAdjVariants = React.useMemo(() => {
+    const q = adjProductSearch.trim().toLowerCase();
+    const list = !q
+      ? consolidatedStock
+      : consolidatedStock.filter((s) =>
+          s.productName.toLowerCase().includes(q) ||
+          s.variantName.toLowerCase().includes(q) ||
+          s.sku.toLowerCase().includes(q) ||
+          s.brandName.toLowerCase().includes(q) ||
+          s.categoryName.toLowerCase().includes(q)
+        );
+    return list.slice(0, 60);
+  }, [consolidatedStock, adjProductSearch]);
 
   const selectedAdjGstRate = selectedAdjVariant?.taxRatePercentage ?? 18;
   const computedAdjCatalogSellingPrice = React.useMemo(() => {
@@ -360,6 +387,8 @@ export const InventoryPage: React.FC = () => {
 
   const handleSelectAdjVariant = (variantId: string) => {
     setSelectedVariantId(variantId);
+    setAdjPickerOpen(false);
+    setAdjProductSearch('');
     const matched = consolidatedStock.find((s) => s.productVariantId === variantId);
     if (matched) {
       setAdjCost(matched.purchasePrice ?? 0);
@@ -1399,11 +1428,20 @@ export const InventoryPage: React.FC = () => {
       {/* MODAL: NEW STOCK ADJUSTMENT */}
       {showAdjModal && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6 border border-slate-200">
-            <h3 className="text-base font-bold text-slate-900 mb-4 flex items-center space-x-2">
-              <AlertTriangle className="w-5 h-5 text-amber-600" />
-              <span>Record Stock Adjustment</span>
-            </h3>
+          <div className="bg-white rounded-xl shadow-xl max-w-lg w-full p-6 border border-slate-200 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-base font-bold text-slate-900 flex items-center space-x-2">
+                <AlertTriangle className="w-5 h-5 text-amber-600" />
+                <span>Record Stock Adjustment</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowAdjModal(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
             {adjError && (
               <div className="mb-4 p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-800">
@@ -1419,7 +1457,8 @@ export const InventoryPage: React.FC = () => {
                   value={adjBranchId}
                   onChange={(e) => setAdjBranchId(e.target.value)}
                   required
-                  className="w-full border border-slate-300 rounded-lg p-2 focus:ring-1 focus:ring-indigo-500"
+                  disabled={user?.branches?.length === 1}
+                  className="w-full border border-slate-300 rounded-lg p-2 focus:ring-1 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-700"
                 >
                   <option value="">-- Choose Branch --</option>
                   {user?.branches?.map((b) => (
@@ -1430,22 +1469,119 @@ export const InventoryPage: React.FC = () => {
                 </select>
               </div>
 
-              {/* Select Product Variant */}
-              <div>
-                <label className="block text-slate-700 font-semibold mb-1">Select Product Variant *</label>
-                <select
-                  value={selectedVariantId}
-                  onChange={(e) => handleSelectAdjVariant(e.target.value)}
-                  required
-                  className="w-full border border-slate-300 rounded-lg p-2 focus:ring-1 focus:ring-indigo-500"
-                >
-                  <option value="">-- Choose item --</option>
-                  {consolidatedStock.map((s) => (
-                    <option key={s.productVariantId} value={s.productVariantId}>
-                      {s.productName} ({s.variantName}) - SKU: {s.sku} [Total Avail: {s.totalAvailableStock}]
-                    </option>
-                  ))}
-                </select>
+              {/* Searchable Product Variant Selector */}
+              <div className="relative">
+                <label className="block text-slate-700 font-semibold mb-1">
+                  Search &amp; Select Product Variant *
+                </label>
+
+                {selectedAdjVariant && !adjPickerOpen ? (
+                  <div className="flex items-center justify-between border border-indigo-300 bg-indigo-50/60 rounded-lg px-3 py-2">
+                    <div className="min-w-0 pr-2">
+                      <div className="font-bold text-slate-900 truncate">
+                        {selectedAdjVariant.productName} ({selectedAdjVariant.variantName})
+                      </div>
+                      <div className="text-[11px] text-slate-600 flex items-center space-x-2 mt-0.5">
+                        <span className="font-mono font-semibold text-indigo-700">SKU: {selectedAdjVariant.sku}</span>
+                        <span>•</span>
+                        <span>{selectedAdjVariant.brandName}</span>
+                        <span>•</span>
+                        <span>
+                          Branch Stock:{' '}
+                          <strong>
+                            {selectedAdjVariant.branchStocks.find((bs) => bs.branchId === adjBranchId)?.availableStock ?? 0}{' '}
+                            {selectedAdjVariant.unitName}
+                          </strong>
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdjPickerOpen(true);
+                        setAdjProductSearch('');
+                      }}
+                      className="px-2.5 py-1 bg-white border border-indigo-200 hover:bg-indigo-100 text-indigo-700 font-semibold rounded-md text-[11px] shrink-0 cursor-pointer"
+                    >
+                      Change
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={adjProductSearch}
+                        onFocus={() => setAdjPickerOpen(true)}
+                        onChange={(e) => {
+                          setAdjProductSearch(e.target.value);
+                          setAdjPickerOpen(true);
+                        }}
+                        placeholder="Type product name, variant, SKU, or brand..."
+                        className="w-full pl-8 pr-8 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                      />
+                      {adjProductSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setAdjProductSearch('')}
+                          className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="border border-slate-200 rounded-lg max-h-48 overflow-y-auto divide-y divide-slate-100 bg-white shadow-sm">
+                      {filteredAdjVariants.length === 0 ? (
+                        <div className="p-3 text-center text-slate-500">
+                          No matching products found for &ldquo;{adjProductSearch}&rdquo;.
+                        </div>
+                      ) : (
+                        filteredAdjVariants.map((s) => {
+                          const branchAvail =
+                            s.branchStocks.find((bs) => bs.branchId === adjBranchId)?.availableStock ?? 0;
+                          const isSelected = s.productVariantId === selectedVariantId;
+                          return (
+                            <button
+                              key={s.productVariantId}
+                              type="button"
+                              onClick={() => handleSelectAdjVariant(s.productVariantId)}
+                              className={`w-full text-left px-3 py-2 flex items-center justify-between hover:bg-indigo-50 transition cursor-pointer ${
+                                isSelected ? 'bg-indigo-50/90' : ''
+                              }`}
+                            >
+                              <div className="min-w-0 pr-2">
+                                <div className="font-semibold text-slate-900 truncate">
+                                  {s.productName}{' '}
+                                  <span className="text-slate-500 font-normal">({s.variantName})</span>
+                                </div>
+                                <div className="text-[10px] text-slate-500 flex items-center space-x-2">
+                                  <span className="font-mono">{s.sku}</span>
+                                  <span>•</span>
+                                  <span>{s.brandName}</span>
+                                  <span>•</span>
+                                  <span>Sell ₹{s.sellingPrice}</span>
+                                </div>
+                              </div>
+                              <div className="text-right shrink-0">
+                                <span
+                                  className={`inline-block px-2 py-0.5 rounded font-bold text-[10px] ${
+                                    branchAvail <= 0
+                                      ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                      : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  }`}
+                                >
+                                  {branchAvail} {s.unitName}
+                                </span>
+                              </div>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">

@@ -741,11 +741,13 @@ export const OwnerDashboardPage: React.FC<OwnerDashboardPageProps> = ({ onNaviga
             </div>
           </div>
 
-          {/* 500 MB Free-Plan Database Storage Level Monitor */}
-          <DatabaseStorageCard
-            compact
-            onOpenDetails={() => onNavigateToView && onNavigateToView('organization')}
-          />
+          {/* 500 MB Free-Plan Database Storage Level Monitor (Developer Super Admin only) */}
+          {user?.isSuperAdmin && (
+            <DatabaseStorageCard
+              compact
+              onOpenDetails={() => onNavigateToView && onNavigateToView('organization')}
+            />
+          )}
 
           {/* Stock Alerts Modal */}
           <StockAlertsModal

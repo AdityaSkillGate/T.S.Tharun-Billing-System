@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 import GstinIntegrationDashboardPanel from '../../components/GstinIntegrationDashboardPanel';
 import DatabaseStorageCard from '../../components/DatabaseStorageCard';
 import {
@@ -110,6 +111,8 @@ interface InventorySettingsDto {
 }
 
 export const TenantDashboard: React.FC = () => {
+  const { user } = useAuth();
+  const isSuperAdmin = Boolean(user?.isSuperAdmin);
   const [activeTab, setActiveTab] = useState<'branches' | 'modules' | 'tax' | 'branding' | 'inventory' | 'integrations'>('branches');
   const [companies, setCompanies] = useState<CompanyDto[]>([]);
   const [branches, setBranches] = useState<BranchDto[]>([]);
@@ -408,17 +411,19 @@ export const TenantDashboard: React.FC = () => {
           <span>Branches & Counters</span>
         </button>
 
-        <button
-          onClick={() => setActiveTab('modules')}
-          className={`pb-3 font-semibold flex items-center space-x-2 border-b-2 transition ${
-            activeTab === 'modules'
-              ? 'border-indigo-600 text-indigo-600'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <Sliders className="w-4 h-4" />
-          <span>Business Modules</span>
-        </button>
+        {isSuperAdmin && (
+          <button
+            onClick={() => setActiveTab('modules')}
+            className={`pb-3 font-semibold flex items-center space-x-2 border-b-2 transition ${
+              activeTab === 'modules'
+                ? 'border-indigo-600 text-indigo-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Sliders className="w-4 h-4" />
+            <span>Business Modules</span>
+          </button>
+        )}
 
         <button
           onClick={() => setActiveTab('tax')}
@@ -456,17 +461,19 @@ export const TenantDashboard: React.FC = () => {
           <span>Inventory Policies</span>
         </button>
 
-        <button
-          onClick={() => setActiveTab('integrations')}
-          className={`pb-3 font-semibold flex items-center space-x-2 border-b-2 transition ${
-            activeTab === 'integrations'
-              ? 'border-indigo-600 text-indigo-600'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <ShieldCheck className="w-4 h-4" />
-          <span>Integrations &amp; DB Storage</span>
-        </button>
+        {isSuperAdmin && (
+          <button
+            onClick={() => setActiveTab('integrations')}
+            className={`pb-3 font-semibold flex items-center space-x-2 border-b-2 transition ${
+              activeTab === 'integrations'
+                ? 'border-indigo-600 text-indigo-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <ShieldCheck className="w-4 h-4" />
+            <span>Integrations &amp; DB Storage</span>
+          </button>
+        )}
       </div>
 
       {/* TAB 1: Branches & Counters */}
@@ -974,8 +981,8 @@ export const TenantDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 6: Integrations & Database Storage (500 MB Free-Tier Monitor + GSTIN API) */}
-      {activeTab === 'integrations' && (
+      {/* TAB 6: Integrations & Database Storage (Developer Super Admin only) */}
+      {isSuperAdmin && activeTab === 'integrations' && (
         <div className="space-y-6">
           <DatabaseStorageCard />
           <GstinIntegrationDashboardPanel />

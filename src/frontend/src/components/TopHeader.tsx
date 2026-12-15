@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { isViewAllowedForUser } from '../utils/roleAccess';
 import { ViewType } from './Sidebar';
 import { StockAlertsModal } from './StockAlertsModal';
 import api from '../api/client';
@@ -8,7 +9,8 @@ import {
   FileSpreadsheet,
   AlertTriangle,
   MapPin,
-  Globe
+  Globe,
+  Lock
 } from 'lucide-react';
 
 interface TopHeaderProps {
@@ -50,7 +52,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ currentView, onSelectView 
         // Silently ignore if not authorized yet
       }
     };
-    if (user && !user.isSuperAdmin) {
+    if (user && user.branches && user.branches.length > 0) {
       fetchStockAlerts();
     }
   }, [user, selectedBranchId]);
@@ -147,6 +149,16 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ currentView, onSelectView 
           title: 'Store Settings & Configurations',
           subtitle: 'Branch locations, billing counters, GST profile & print options',
         };
+      case 'users':
+        return {
+          title: 'User Accounts & Login Management',
+          subtitle: 'Create logins, assign single or multi-branch access & reset passwords (Super Admin)',
+        };
+      case 'tenants':
+        return {
+          title: 'Platform Tenants Administration',
+          subtitle: 'Multi-tenant organization onboarding & global platform oversight (Super Admin)',
+        };
       default:
         return { title: 'Aditya POS', subtitle: 'Universal Retail POS & Inventory Platform' };
     }
@@ -167,33 +179,43 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ currentView, onSelectView 
       {/* Right Controls: Branch & Quick Shortcuts */}
       <div className="flex items-center space-x-2 shrink-0">
         {/* Branch Quick Indicator / Switcher */}
-        {!user?.isSuperAdmin && user?.branches && user.branches.length > 0 && (
+        {user?.branches && user.branches.length > 0 && (
           <div className="flex items-center space-x-2">
-            <div className="flex items-center bg-slate-100 hover:bg-slate-200/80 border border-slate-200 rounded-lg px-2.5 py-1.5 transition text-xs font-medium text-slate-700">
-              {selectedBranchId ? (
-                <MapPin className="w-3.5 h-3.5 text-indigo-600 mr-1.5 shrink-0" />
-              ) : (
-                <Globe className="w-3.5 h-3.5 text-blue-600 mr-1.5 shrink-0" />
-              )}
-              <select
-                value={selectedBranchId || ''}
-                onChange={(e) => setSelectedBranchId(e.target.value)}
-                className="bg-transparent border-none text-xs font-semibold text-slate-800 focus:outline-none cursor-pointer pr-1 max-w-[240px] truncate"
-              >
-                {user.branches.length > 1 && (
-                  <option value="">🌐 All Branches (Consolidated)</option>
+            {user.branches.length > 1 ? (
+              <div className="flex items-center bg-slate-100 hover:bg-slate-200/80 border border-slate-200 rounded-lg px-2.5 py-1.5 transition text-xs font-medium text-slate-700">
+                {selectedBranchId ? (
+                  <MapPin className="w-3.5 h-3.5 text-indigo-600 mr-1.5 shrink-0" />
+                ) : (
+                  <Globe className="w-3.5 h-3.5 text-blue-600 mr-1.5 shrink-0" />
                 )}
-                {Object.entries(branchesByCompany).map(([companyHeader, branches]) => (
-                  <optgroup key={companyHeader} label={companyHeader}>
-                    {branches.map((b) => (
-                      <option key={b.branchId} value={b.branchId}>
-                        📍 {b.branchName} ({b.branchCode})
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-            </div>
+                <select
+                  value={selectedBranchId || ''}
+                  onChange={(e) => setSelectedBranchId(e.target.value)}
+                  className="bg-transparent border-none text-xs font-semibold text-slate-800 focus:outline-none cursor-pointer pr-1 max-w-[240px] truncate"
+                >
+                  <option value="">🌐 All Branches (Consolidated)</option>
+                  {Object.entries(branchesByCompany).map(([companyHeader, branches]) => (
+                    <optgroup key={companyHeader} label={companyHeader}>
+                      {branches.map((b) => (
+                        <option key={b.branchId} value={b.branchId}>
+                          📍 {b.branchName} ({b.branchCode})
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div
+                title="Locked to assigned single branch counter"
+                className="flex items-center space-x-1.5 bg-indigo-50 border border-indigo-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-indigo-800"
+              >
+                <Lock className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                <span className="max-w-[220px] truncate">
+                  {user.branches[0].branchCode} · {user.branches[0].branchName}
+                </span>
+              </div>
+            )}
 
             {/* Active Company / GSTIN badge */}
             {selectedBranch?.companyName && (
@@ -205,7 +227,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ currentView, onSelectView 
         )}
 
         {/* Stock Out / Low Stock Warning Pill */}
-        {stockAlertCount > 0 && !user?.isSuperAdmin && (
+        {stockAlertCount > 0 && (
           <button
             onClick={() => setShowStockAlertsModal(true)}
             title={`${stockAlertCount} products have Low Stock or are Out of Stock - Click to view detailed list`}
@@ -224,7 +246,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ currentView, onSelectView 
         />
 
         {/* Quick Shortcut Buttons */}
-        {currentView !== 'pos' && !user?.isSuperAdmin && (
+        {currentView !== 'pos' && isViewAllowedForUser('pos', user) && (
           <button
             onClick={() => onSelectView('pos')}
             className="hidden md:flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-lg shadow-sm transition whitespace-nowrap shrink-0"
@@ -234,7 +256,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ currentView, onSelectView 
           </button>
         )}
 
-        {currentView !== 'import' && !user?.isSuperAdmin && (
+        {currentView !== 'import' && isViewAllowedForUser('import', user) && (
           <button
             onClick={() => onSelectView('import')}
             className="hidden 2xl:flex items-center space-x-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-xs rounded-lg border border-slate-200 transition whitespace-nowrap shrink-0"

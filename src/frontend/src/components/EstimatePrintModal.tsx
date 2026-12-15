@@ -1,5 +1,5 @@
-import React from 'react';
-import { Printer, X, FileText, ShieldCheck, AlertTriangle } from 'lucide-react';
+import React, { useState } from 'react';
+import { Printer, X, FileText, ShieldCheck, AlertTriangle, MessageCircle } from 'lucide-react';
 import BrandLogo, {
   BillCompanyWordmark,
   formatBillCompanyName,
@@ -8,10 +8,13 @@ import BrandLogo, {
 import { formatCompactUnit, numberToWordsIndian } from './A4InvoiceModal';
 import {
   BillBankQrSection,
+  BillItemsColGroup,
   BillPartnersStrip,
   OFFICIAL_BANK_DETAILS,
   printDocumentElement,
 } from './BillBankQrSection';
+import WhatsAppShareModal from './WhatsAppShareModal';
+import { formatEstimateWhatsAppMessage } from '../utils/whatsapp';
 import { EstimateDto, formatDateShort, formatInr } from '../utils/estimates';
 
 interface EstimatePrintModalProps {
@@ -26,6 +29,7 @@ export const EstimatePrintModal: React.FC<EstimatePrintModalProps> = ({
   autoPrint = false,
 }) => {
   const items = estimate.items || [];
+  const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
 
   const handlePrint = () => {
     printDocumentElement(
@@ -72,6 +76,13 @@ export const EstimatePrintModal: React.FC<EstimatePrintModalProps> = ({
   ]
     .filter(Boolean)
     .join(', ');
+  const mainBranchAddress = estimate.companyAddress || branchAddressSummary;
+  const dispatchFromLabel = [
+    estimate.branchName ? `${estimate.branchName}${estimate.branchCode ? ` (${estimate.branchCode})` : ''}` : '',
+    branchAddressSummary,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <div id="a4-estimate-modal-root" className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/75 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto">
@@ -116,9 +127,9 @@ export const EstimatePrintModal: React.FC<EstimatePrintModalProps> = ({
               position: static !important;
               width: 100% !important;
               max-width: 190mm !important;
-              min-height: 272mm !important;
+              min-height: 264mm !important;
               margin: 0 auto !important;
-              padding: 1.5mm !important;
+              padding: 4mm 2mm 2mm 2mm !important;
               border: none !important;
               box-shadow: none !important;
               border-radius: 0 !important;
@@ -135,7 +146,7 @@ export const EstimatePrintModal: React.FC<EstimatePrintModalProps> = ({
             }
             @page {
               size: A4 portrait;
-              margin: 10mm 10mm;
+              margin: 12mm 10mm 10mm 10mm;
             }
           }
         `}
@@ -164,6 +175,13 @@ export const EstimatePrintModal: React.FC<EstimatePrintModalProps> = ({
           </div>
           <div className="flex items-center space-x-2">
             <button
+              onClick={() => setShowWhatsAppModal(true)}
+              className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center space-x-1.5 shadow-sm transition cursor-pointer"
+            >
+              <MessageCircle className="w-3.5 h-3.5" />
+              <span>WhatsApp</span>
+            </button>
+            <button
               onClick={handlePrint}
               className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center space-x-2 shadow-sm transition cursor-pointer"
             >
@@ -184,7 +202,7 @@ export const EstimatePrintModal: React.FC<EstimatePrintModalProps> = ({
         <div className="flex-1 overflow-auto p-4 sm:p-6 bg-slate-200/60">
           <div
             id="a4-estimate-print-area"
-            className={`w-[210mm] max-w-full min-h-[272mm] mx-auto flex flex-col bg-white p-[7mm] shadow-lg border border-slate-300 text-[10px] leading-tight font-sans ${themeText}`}
+            className={`w-[210mm] max-w-full min-h-[264mm] mx-auto flex flex-col bg-white p-[7mm] pt-[8mm] shadow-lg border border-slate-300 text-[10px] leading-tight font-sans ${themeText}`}
           >
             {/* Seller Header: Centered Logo & 3-Line Tamil Lockup for T.S. Tharun Paints */}
             {brandKey === 'THARUN' ? (
@@ -210,9 +228,10 @@ export const EstimatePrintModal: React.FC<EstimatePrintModalProps> = ({
                     />
                     <BillCompanyWordmark brand={brandKey} centered />
                   </div>
-                  {branchAddressSummary && (
-                    <div className="text-[9px] leading-[1.25] mt-1 text-slate-700 text-center">
-                      {branchAddressSummary}
+                  {mainBranchAddress && (
+                    <div className="text-[8.75px] leading-[1.25] mt-1 text-slate-700 text-center">
+                      <span className="font-semibold">Main Office: </span>
+                      {mainBranchAddress}
                     </div>
                   )}
                 </div>
@@ -247,11 +266,9 @@ export const EstimatePrintModal: React.FC<EstimatePrintModalProps> = ({
                   />
                   <div className="min-w-0">
                     <BillCompanyWordmark brand={brandKey} />
-                    <div className="text-[9px] leading-[1.25] mt-0.5 text-slate-700 break-words">
-                      <span className="font-semibold">
-                        {estimate.branchName} {estimate.branchCode ? `(${estimate.branchCode})` : ''}
-                      </span>
-                      {branchAddressSummary && <span>{' · '}{branchAddressSummary}</span>}
+                    <div className="text-[8.75px] leading-[1.25] mt-0.5 text-slate-700 break-words">
+                      <span className="font-semibold">Main Branch / Head Office: </span>
+                      {mainBranchAddress}
                     </div>
                   </div>
                 </div>
@@ -382,22 +399,38 @@ export const EstimatePrintModal: React.FC<EstimatePrintModalProps> = ({
                 </div>
               </div>
 
-              {/* Items Table: absorbs leftover A4 vertical height in center */}
-              <div className="flex-1 flex flex-col min-h-[75mm]">
-                <table className="w-full border-collapse text-[8.75px] leading-[1.2] flex-1" style={{ height: '100%' }}>
+              {/* Dispatch From Branch Strip */}
+              {dispatchFromLabel && (
+                <div className="px-2 py-1 bg-slate-50 text-[8.75px] leading-snug flex flex-wrap items-center justify-between gap-2 shrink-0">
+                  <div>
+                    <span className={`font-bold uppercase tracking-wider mr-1.5 ${themeMutedText}`}>Dispatch From :</span>
+                    <span className="font-semibold text-slate-900">{dispatchFromLabel}</span>
+                  </div>
+                  {estimate.branchPhone && (
+                    <span className="font-mono text-[8.5px] text-slate-600 shrink-0">
+                      Branch Ph: {estimate.branchPhone}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* Items Table: split into fixed-height Items, flex-1 Vertical Spacer, and fixed-height Total row so Print never stretches Total */}
+              <div className="flex-1 flex flex-col min-h-[70mm]">
+                <table className="w-full border-collapse table-fixed text-[8.75px] leading-[1.2] shrink-0">
+                  <BillItemsColGroup showDisc={hasAnyItemDiscount} showGst={showGstColumns} isInterState={estimate.isInterState} />
                   <thead>
                     <tr className={`bg-slate-100 text-slate-900 font-bold border-b ${borderClass}`}>
-                      <th rowSpan={showGstColumns ? 2 : 1} className={`py-1 px-1 text-center w-6 border-r ${borderClass}`}>Sr.</th>
+                      <th rowSpan={showGstColumns ? 2 : 1} className={`py-1 px-1 text-center border-r ${borderClass}`}>Sr.</th>
                       <th rowSpan={showGstColumns ? 2 : 1} className={`py-1 px-1.5 text-left border-r ${borderClass}`}>Name of Product / Service</th>
-                      <th rowSpan={showGstColumns ? 2 : 1} className={`py-1 px-1 text-center w-12 border-r ${borderClass}`}>HSN</th>
-                      <th rowSpan={showGstColumns ? 2 : 1} className={`py-1 px-1 text-right w-10 border-r ${borderClass}`}>Qty</th>
-                      <th rowSpan={showGstColumns ? 2 : 1} className={`py-1 px-1 text-center w-9 border-r ${borderClass}`}>Unit</th>
-                      <th rowSpan={showGstColumns ? 2 : 1} className={`py-1 px-1 text-right w-14 border-r ${borderClass}`}>Rate</th>
+                      <th rowSpan={showGstColumns ? 2 : 1} className={`py-1 px-1 text-center border-r ${borderClass}`}>HSN</th>
+                      <th rowSpan={showGstColumns ? 2 : 1} className={`py-1 px-1 text-right border-r ${borderClass}`}>Qty</th>
+                      <th rowSpan={showGstColumns ? 2 : 1} className={`py-1 px-1 text-center border-r ${borderClass}`}>Unit</th>
+                      <th rowSpan={showGstColumns ? 2 : 1} className={`py-1 px-1 text-right border-r ${borderClass}`}>Rate</th>
                       {hasAnyItemDiscount && (
-                        <th rowSpan={showGstColumns ? 2 : 1} className={`py-1 px-1 text-right w-12 border-r ${borderClass}`}>Disc</th>
+                        <th rowSpan={showGstColumns ? 2 : 1} className={`py-1 px-1 text-right border-r ${borderClass}`}>Disc</th>
                       )}
                       {showGstColumns && (
-                        <th rowSpan={2} className={`py-1 px-1 text-right w-14 border-r ${borderClass}`}>Taxable</th>
+                        <th rowSpan={2} className={`py-1 px-1 text-right border-r ${borderClass}`}>Taxable</th>
                       )}
                       {showGstColumns && !estimate.isInterState && (
                         <>
@@ -408,28 +441,28 @@ export const EstimatePrintModal: React.FC<EstimatePrintModalProps> = ({
                       {showGstColumns && estimate.isInterState && (
                         <th colSpan={2} className={`py-0.5 px-1 text-center border-r border-b ${borderClass}`}>IGST</th>
                       )}
-                      <th rowSpan={showGstColumns ? 2 : 1} className="py-1 px-1.5 text-right w-16">Total</th>
+                      <th rowSpan={showGstColumns ? 2 : 1} className="py-1 px-1.5 text-right">Total</th>
                     </tr>
                     {showGstColumns && (
                       <tr className={`bg-slate-100 text-slate-900 font-semibold text-[8px] border-b ${borderClass}`}>
                         {!estimate.isInterState ? (
                           <>
-                            <th className={`py-0.5 px-1 text-center w-7 border-l border-r ${borderClass}`}>%</th>
-                            <th className={`py-0.5 px-1 text-right w-12 border-r ${borderClass}`}>Amt</th>
-                            <th className={`py-0.5 px-1 text-center w-7 border-r ${borderClass}`}>%</th>
-                            <th className={`py-0.5 px-1 text-right w-12 border-r ${borderClass}`}>Amt</th>
+                            <th className={`py-0.5 px-1 text-center border-l border-r ${borderClass}`}>%</th>
+                            <th className={`py-0.5 px-1 text-right border-r ${borderClass}`}>Amt</th>
+                            <th className={`py-0.5 px-1 text-center border-r ${borderClass}`}>%</th>
+                            <th className={`py-0.5 px-1 text-right border-r ${borderClass}`}>Amt</th>
                           </>
                         ) : (
                           <>
-                            <th className={`py-0.5 px-1 text-center w-8 border-l border-r ${borderClass}`}>%</th>
-                            <th className={`py-0.5 px-1 text-right w-14 border-r ${borderClass}`}>Amt</th>
+                            <th className={`py-0.5 px-1 text-center border-l border-r ${borderClass}`}>%</th>
+                            <th className={`py-0.5 px-1 text-right border-r ${borderClass}`}>Amt</th>
                           </>
                         )}
                       </tr>
                     )}
                   </thead>
 
-                  <tbody className="divide-y divide-slate-200">
+                  <tbody className="divide-y divide-slate-200 border-b border-slate-200">
                     {items.map((item, idx) => {
                       const unitShort = formatCompactUnit(item.unitName);
                       const qtyFormatted = Number(item.quantity).toFixed(
@@ -441,7 +474,7 @@ export const EstimatePrintModal: React.FC<EstimatePrintModalProps> = ({
                         item.variantName.trim().toLowerCase() !== item.productName.trim().toLowerCase();
 
                       return (
-                        <tr key={item.id || idx} style={{ height: '1px' }} className="divide-x divide-slate-300 align-middle">
+                        <tr key={item.id || idx} className="divide-x divide-slate-300 align-middle">
                           <td className={`py-[3px] px-1 text-center font-mono ${themeMutedText}`}>{idx + 1}</td>
                           <td className="py-[3px] px-1.5">
                             <span className="font-semibold">{item.productName}</span>
@@ -498,40 +531,46 @@ export const EstimatePrintModal: React.FC<EstimatePrintModalProps> = ({
                         </tr>
                       );
                     })}
-
-                    <tr
-                      className="divide-x divide-slate-300 text-transparent select-none"
-                      style={{ height: '100%' }}
-                      aria-hidden="true"
-                    >
-                      <td className="py-1 px-1">&nbsp;</td>
-                      <td className="py-1 px-1.5">&nbsp;</td>
-                      <td className="py-1 px-1">&nbsp;</td>
-                      <td className="py-1 px-1">&nbsp;</td>
-                      <td className="py-1 px-1">&nbsp;</td>
-                      <td className="py-1 px-1">&nbsp;</td>
-                      {hasAnyItemDiscount && <td className="py-1 px-1">&nbsp;</td>}
-                      {showGstColumns && <td className="py-1 px-1">&nbsp;</td>}
-                      {showGstColumns && !estimate.isInterState && (
-                        <>
-                          <td className="py-1 px-1">&nbsp;</td>
-                          <td className="py-1 px-1">&nbsp;</td>
-                          <td className="py-1 px-1">&nbsp;</td>
-                          <td className="py-1 px-1">&nbsp;</td>
-                        </>
-                      )}
-                      {showGstColumns && estimate.isInterState && (
-                        <>
-                          <td className="py-1 px-1">&nbsp;</td>
-                          <td className="py-1 px-1">&nbsp;</td>
-                        </>
-                      )}
-                      <td className="py-1 px-1.5">&nbsp;</td>
-                    </tr>
                   </tbody>
+                </table>
 
-                  <tfoot>
-                    <tr className={`bg-slate-100 font-bold border-t ${borderClass} ${divideClass} divide-x`}>
+                <div className="flex-1 flex flex-col min-h-[8mm]">
+                  <table className="w-full border-collapse table-fixed flex-1" style={{ height: '100%' }}>
+                    <BillItemsColGroup showDisc={hasAnyItemDiscount} showGst={showGstColumns} isInterState={estimate.isInterState} />
+                    <tbody>
+                      <tr className="divide-x divide-slate-300 text-transparent select-none" style={{ height: '100%' }} aria-hidden="true">
+                        <td className="p-0">&nbsp;</td>
+                        <td className="p-0">&nbsp;</td>
+                        <td className="p-0">&nbsp;</td>
+                        <td className="p-0">&nbsp;</td>
+                        <td className="p-0">&nbsp;</td>
+                        <td className="p-0">&nbsp;</td>
+                        {hasAnyItemDiscount && <td className="p-0">&nbsp;</td>}
+                        {showGstColumns && <td className="p-0">&nbsp;</td>}
+                        {showGstColumns && !estimate.isInterState && (
+                          <>
+                            <td className="p-0">&nbsp;</td>
+                            <td className="p-0">&nbsp;</td>
+                            <td className="p-0">&nbsp;</td>
+                            <td className="p-0">&nbsp;</td>
+                          </>
+                        )}
+                        {showGstColumns && estimate.isInterState && (
+                          <>
+                            <td className="p-0">&nbsp;</td>
+                            <td className="p-0">&nbsp;</td>
+                          </>
+                        )}
+                        <td className="p-0">&nbsp;</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <table className={`w-full border-collapse table-fixed text-[8.75px] leading-[1.2] shrink-0 border-t ${borderClass}`}>
+                  <BillItemsColGroup showDisc={hasAnyItemDiscount} showGst={showGstColumns} isInterState={estimate.isInterState} />
+                  <tbody>
+                    <tr className={`bg-slate-100 font-bold ${divideClass} divide-x`}>
                       <td colSpan={3} className="py-1 px-1.5 text-right uppercase text-[8.5px]">
                         Total ({items.length} {items.length === 1 ? 'item' : 'items'})
                       </td>
@@ -564,7 +603,7 @@ export const EstimatePrintModal: React.FC<EstimatePrintModalProps> = ({
                         {Number(estimate.subTotal).toFixed(2)}
                       </td>
                     </tr>
-                  </tfoot>
+                  </tbody>
                 </table>
               </div>
 
@@ -691,12 +730,22 @@ export const EstimatePrintModal: React.FC<EstimatePrintModalProps> = ({
                 Disclaimer: This is an Estimate / Price Quotation only and is NOT a GST Tax Invoice. Stock is not reserved and Input Tax Credit (ITC) cannot be claimed against this document. Rates and stock availability are subject to confirmation at conversion.
               </div>
 
-              {/* Partner Brand Logos Strip (8 for T.S. Tharun Paints, 7 excluding Asian Paints for UniTech) */}
+              {/* Partner Brand Logos Strip */}
               <BillPartnersStrip brand={brandKey} />
             </div>
           </div>
         </div>
       </div>
+
+      <WhatsAppShareModal
+        isOpen={showWhatsAppModal}
+        onClose={() => setShowWhatsAppModal(false)}
+        title={`Share Estimate ${estimate.estimateNumber}`}
+        defaultPhone={estimate.customerPhone}
+        customerLabel={estimate.customerName}
+        initialMessage={formatEstimateWhatsAppMessage(estimate)}
+        onDownloadOrPrintPdf={handlePrint}
+      />
     </div>
   );
 };

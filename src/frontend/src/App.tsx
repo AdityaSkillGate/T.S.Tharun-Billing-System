@@ -2,9 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { KEEP_ALIVE_INTERVAL_MS, pingBackendHealth } from './api/client';
 import { Sidebar, ViewType } from './components/Sidebar';
+import { getDefaultViewForUser, isViewAllowedForUser } from './utils/roleAccess';
 import { TopHeader } from './components/TopHeader';
 import { LoginPage } from './pages/auth/LoginPage';
 import { SuperAdminDashboard } from './pages/dashboard/SuperAdminDashboard';
+import { UsersManagementPage } from './pages/admin/UsersManagementPage';
 import { TenantDashboard } from './pages/dashboard/TenantDashboard';
 import { OwnerDashboardPage } from './pages/dashboard/OwnerDashboardPage';
 import { ProductsPage } from './pages/catalogue/ProductsPage';
@@ -27,7 +29,7 @@ import { ReportsPage } from './pages/reports/ReportsPage';
 const VALID_VIEWS: ViewType[] = [
   'dashboard', 'pos', 'returns', 'estimates', 'estimate-reports', 'customers', 'suppliers', 'accounting', 'cash-bank',
   'expenses', 'gst-reports', 'products', 'inventory', 'purchases',
-  'reconciliation', 'reports', 'import', 'organization'
+  'reconciliation', 'reports', 'import', 'organization', 'users', 'tenants'
 ];
 
 function getInitialView(): ViewType {
@@ -57,6 +59,12 @@ const MainLayout: React.FC = () => {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
+  useEffect(() => {
+    if (user && !isViewAllowedForUser(currentView, user)) {
+      setCurrentView(getDefaultViewForUser(user));
+    }
+  }, [user, currentView]);
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-slate-900 flex items-center justify-center text-white text-sm">
@@ -84,45 +92,32 @@ const MainLayout: React.FC = () => {
 
         {/* Viewport for Active Page */}
         <main className="flex-1 overflow-y-auto overflow-x-hidden min-w-0 bg-slate-50/50">
-          {user.isSuperAdmin ? (
-            <SuperAdminDashboard />
-          ) : currentView === 'dashboard' ? (
-            <OwnerDashboardPage onNavigateToView={setCurrentView} />
-          ) : currentView === 'pos' ? (
-            <PosBillingPage />
-          ) : currentView === 'returns' ? (
-            <ReturnsAndExchangesPage />
-          ) : currentView === 'estimates' ? (
-            <EstimatesPage onNavigateToReports={() => setCurrentView('estimate-reports')} />
-          ) : currentView === 'estimate-reports' ? (
-            <EstimateReportsPage />
-          ) : currentView === 'customers' ? (
-            <CustomerCreditPage />
-          ) : currentView === 'suppliers' ? (
-            <SupplierApPage />
-          ) : currentView === 'accounting' ? (
-            <GeneralLedgerPage />
-          ) : currentView === 'cash-bank' ? (
-            <CashBankReconciliationPage />
-          ) : currentView === 'expenses' ? (
-            <ExpensesAndClosingPage />
-          ) : currentView === 'gst-reports' ? (
-            <GstReportsPage />
-          ) : currentView === 'reconciliation' ? (
-            <ReconciliationDashboardPage />
-          ) : currentView === 'products' ? (
-            <ProductsPage onNavigateToImport={() => setCurrentView('import')} />
-          ) : currentView === 'inventory' ? (
-            <InventoryPage />
-          ) : currentView === 'purchases' ? (
-            <PurchasesPage />
-          ) : currentView === 'reports' ? (
-            <ReportsPage />
-          ) : currentView === 'import' ? (
-            <ExcelImportPage />
-          ) : (
-            <TenantDashboard />
-          )}
+          {(() => {
+            const activeView = isViewAllowedForUser(currentView, user)
+              ? currentView
+              : getDefaultViewForUser(user);
+
+            if (activeView === 'users' && user.isSuperAdmin) return <UsersManagementPage />;
+            if (activeView === 'tenants' && user.isSuperAdmin) return <SuperAdminDashboard />;
+            if (activeView === 'dashboard') return <OwnerDashboardPage onNavigateToView={setCurrentView} />;
+            if (activeView === 'pos') return <PosBillingPage />;
+            if (activeView === 'returns') return <ReturnsAndExchangesPage />;
+            if (activeView === 'estimates') return <EstimatesPage onNavigateToReports={() => setCurrentView('estimate-reports')} />;
+            if (activeView === 'estimate-reports') return <EstimateReportsPage />;
+            if (activeView === 'customers') return <CustomerCreditPage />;
+            if (activeView === 'suppliers') return <SupplierApPage />;
+            if (activeView === 'accounting') return <GeneralLedgerPage />;
+            if (activeView === 'cash-bank') return <CashBankReconciliationPage />;
+            if (activeView === 'expenses') return <ExpensesAndClosingPage />;
+            if (activeView === 'gst-reports') return <GstReportsPage />;
+            if (activeView === 'reconciliation') return <ReconciliationDashboardPage />;
+            if (activeView === 'products') return <ProductsPage onNavigateToImport={() => setCurrentView('import')} />;
+            if (activeView === 'inventory') return <InventoryPage />;
+            if (activeView === 'purchases') return <PurchasesPage />;
+            if (activeView === 'reports') return <ReportsPage />;
+            if (activeView === 'import') return <ExcelImportPage />;
+            return <TenantDashboard />;
+          })()}
         </main>
       </div>
     </div>

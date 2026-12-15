@@ -1730,10 +1730,13 @@ public class DatabaseSeeder
 
         await _context.SaveChangesAsync();
 
-        // 7. BranchStock for all 5 branches
+        // 7. Ensure Dedicated 5-Branch Single-Scope Counter Users & SuperAdmin
+        await EnsureProductionUsersAsync(tenant.Id, resetPasswordsForDefaults: false);
+
+        // 8. BranchStock for all 5 branches
         await SeedTenantInitialStockAsync(tenant, fiveBranches);
 
-        // 8. Backfill any historical sales without CompanyId from Branch mapping
+        // 9. Backfill any historical sales without CompanyId from Branch mapping
         var salesToFix = await _context.Sales.Where(s => s.TenantId == tenant.Id && s.CompanyId == null).ToListAsync();
         if (salesToFix.Any())
         {
@@ -1749,6 +1752,177 @@ public class DatabaseSeeder
         }
 
         _logger.LogInformation("Multi-company (2 Companies) and 5 Branches architecture successfully initialized and synced for {TenantName}.", tenant.Name);
+    }
+
+    public async Task<IReadOnlyList<string>> EnsureProductionUsersAsync(
+        Guid? targetTenantId = null,
+        bool resetPasswordsForDefaults = false,
+        CancellationToken cancellationToken = default)
+    {
+        var ensuredUsernames = new List<string>();
+
+        var superAdminRole = await _context.Roles.FirstOrDefaultAsync(r => r.Name == "Platform Super Admin", cancellationToken);
+        var ownerRole = await _context.Roles.FirstOrDefaultAsync(r => r.Name == "Tenant Owner", cancellationToken);
+        var cashierRole = await _context.Roles.FirstOrDefaultAsync(r => r.Name == "Cashier", cancellationToken);
+
+        var tenant = targetTenantId.HasValue
+            ? await _context.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Id == targetTenantId.Value, cancellationToken)
+            : await _context.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Code == "TSTP" && !t.IsDeleted, cancellationToken)
+              ?? await _context.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => !t.IsDeleted, cancellationToken);
+
+        if (tenant == null)
+        {
+            return ensuredUsernames;
+        }
+
+        var branches = await _context.Branches.IgnoreQueryFilters()
+            .Where(b => b.TenantId == tenant.Id && b.IsActive && !b.IsDeleted)
+            .ToListAsync(cancellationToken);
+
+        // 1. Ensure SuperAdmin (Developer Login - universal access across all branches and ERP features)
+        var superAdmin = await _context.Users.IgnoreQueryFilters()
+            .Include(u => u.UserRoles)
+            .FirstOrDefaultAsync(u => u.Username == "superadmin" && !u.IsDeleted, cancellationToken);
+
+        if (superAdmin == null && superAdminRole != null)
+        {
+            superAdmin = new User
+            {
+                Username = "superadmin",
+                Email = "admin@adityapos.com",
+                FullName = "Developer Super Admin",
+                PasswordHash = _passwordHasher.HashPassword("AdminPassword@123"),
+                IsSuperAdmin = true,
+                IsActive = true
+            };
+            _context.Users.Add(superAdmin);
+            await _context.SaveChangesAsync(cancellationToken);
+
+            _context.UserRoles.Add(new UserRole
+            {
+                UserId = superAdmin.Id,
+                RoleId = superAdminRole.Id
+            });
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        else if (superAdmin != null)
+        {
+            superAdmin.IsSuperAdmin = true;
+            superAdmin.IsActive = true;
+            if (resetPasswordsForDefaults)
+            {
+                superAdmin.PasswordHash = _passwordHasher.HashPassword("AdminPassword@123");
+            }
+            if (superAdminRole != null && !superAdmin.UserRoles.Any(ur => ur.RoleId == superAdminRole.Id))
+            {
+                _context.UserRoles.Add(new UserRole { UserId = superAdmin.Id, RoleId = superAdminRole.Id });
+            }
+        }
+        if (superAdmin != null) ensuredUsernames.Add(superAdmin.Username);
+
+        // 2. Ensure Owner Admin (Shop Proprietor - all 5 branches business access)
+        var owner = await _context.Users.IgnoreQueryFilters()
+            .Include(u => u.UserRoles)
+            .Include(u => u.BranchAccesses)
+            .FirstOrDefaultAsync(u => u.TenantId == tenant.Id && u.Username == "tharunadmin" && !u.IsDeleted, cancellationToken);
+
+        if (owner != null)
+        {
+            if (resetPasswordsForDefaults)
+            {
+                owner.PasswordHash = _passwordHasher.HashPassword("TharunOwner@123");
+            }
+            foreach (var br in branches)
+            {
+                if (!owner.BranchAccesses.Any(ba => ba.BranchId == br.Id))
+                {
+                    _context.UserBranchAccesses.Add(new UserBranchAccess
+                    {
+                        UserId = owner.Id,
+                        BranchId = br.Id,
+                        IsDefault = br.BranchCode == "TSTP-SKL"
+                    });
+                }
+            }
+            ensuredUsernames.Add(owner.Username);
+        }
+
+        // 3. Ensure 5 Dedicated Single-Branch Counter Logins
+        var branchSpecs = new (string Username, string BranchCode, string FullName, string Email, string DefaultPassword)[]
+        {
+            ("MDU-UNITECH",  "UT-MDU",   "UniTech Madurai Counter Staff",        "mdu@unitechchemicals.com",  "UNITECH@2026"),
+            ("TNV-UNITECH",  "UT-TNV",   "UniTech Tirunelveli Counter Staff",    "tnv@unitechchemicals.com",  "UNITECH@2026"),
+            ("SNKL-UNITECH", "UT-SKL",   "UniTech Sankarankovil Counter Staff",  "snkl@unitechchemicals.com", "UNITECH@2026"),
+            ("SNKL-THARUN",  "TSTP-SKL", "T.S. Tharun Sankarankovil Counter",    "snkl@tharunpaints.com",     "THARUN@2026"),
+            ("VLG-THARUN",   "TSTP-VLG", "T.S. Tharun Vennilingapuram Counter",  "vlg@tharunpaints.com",      "THARUN@2026"),
+        };
+
+        foreach (var spec in branchSpecs)
+        {
+            var targetBranch = branches.FirstOrDefault(b => b.BranchCode.Equals(spec.BranchCode, StringComparison.OrdinalIgnoreCase));
+            if (targetBranch == null) continue;
+
+            var staff = await _context.Users.IgnoreQueryFilters()
+                .Include(u => u.UserRoles)
+                .Include(u => u.BranchAccesses)
+                .FirstOrDefaultAsync(u => u.Username == spec.Username && !u.IsDeleted, cancellationToken);
+
+            if (staff == null)
+            {
+                staff = new User
+                {
+                    TenantId = tenant.Id,
+                    Username = spec.Username,
+                    Email = spec.Email,
+                    FullName = spec.FullName,
+                    PasswordHash = _passwordHasher.HashPassword(spec.DefaultPassword),
+                    IsSuperAdmin = false,
+                    IsActive = true
+                };
+                _context.Users.Add(staff);
+                await _context.SaveChangesAsync(cancellationToken);
+
+                if (cashierRole != null)
+                {
+                    _context.UserRoles.Add(new UserRole { UserId = staff.Id, RoleId = cashierRole.Id });
+                }
+
+                _context.UserBranchAccesses.Add(new UserBranchAccess
+                {
+                    UserId = staff.Id,
+                    BranchId = targetBranch.Id,
+                    IsDefault = true
+                });
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            else
+            {
+                if (resetPasswordsForDefaults)
+                {
+                    staff.PasswordHash = _passwordHasher.HashPassword(spec.DefaultPassword);
+                }
+                if (cashierRole != null && !staff.UserRoles.Any(ur => ur.RoleId == cashierRole.Id))
+                {
+                    _context.UserRoles.Add(new UserRole { UserId = staff.Id, RoleId = cashierRole.Id });
+                }
+                // Enforce single-branch lock if unconfigured
+                if (!staff.BranchAccesses.Any())
+                {
+                    _context.UserBranchAccesses.Add(new UserBranchAccess
+                    {
+                        UserId = staff.Id,
+                        BranchId = targetBranch.Id,
+                        IsDefault = true
+                    });
+                }
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+
+            ensuredUsernames.Add(staff.Username);
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+        return ensuredUsernames;
     }
 
     private static string FormatModuleName(string code)
