@@ -211,6 +211,8 @@ public class SaleService : ISaleService, IBillingService
                     : (customer != null ? GstinVerificationService.FormatVerificationStatusLabel(customer.VerificationStatus) : null),
                 PrimaryPaymentMethod = request.PrimaryPaymentMethod,
                 Notes = request.Notes,
+                EWayBillNumber = string.IsNullOrWhiteSpace(request.EWayBillNumber) ? null : request.EWayBillNumber.Trim(),
+                VehicleDetails = string.IsNullOrWhiteSpace(request.VehicleDetails) ? null : request.VehicleDetails.Trim(),
 
                 SubTotal = calc.SubTotal,
                 ItemDiscountTotal = calc.ItemDiscountTotal,
@@ -556,6 +558,8 @@ public class SaleService : ISaleService, IBillingService
 
             sale.PrimaryPaymentMethod = request.PrimaryPaymentMethod;
             sale.Notes = request.Notes;
+            sale.EWayBillNumber = string.IsNullOrWhiteSpace(request.EWayBillNumber) ? null : request.EWayBillNumber.Trim();
+            sale.VehicleDetails = string.IsNullOrWhiteSpace(request.VehicleDetails) ? null : request.VehicleDetails.Trim();
             sale.SubTotal = calc.SubTotal;
             sale.ItemDiscountTotal = calc.ItemDiscountTotal;
             sale.BillDiscountPercentage = calc.BillDiscountPercentage;
@@ -769,7 +773,9 @@ public class SaleService : ISaleService, IBillingService
             CustomerPhone = request.CustomerPhone,
             CustomerBillingAddress = resolvedHoldBilling,
             CustomerDeliveryAddress = resolvedHoldDelivery,
-            Notes = request.Notes
+            Notes = request.Notes,
+            EWayBillNumber = string.IsNullOrWhiteSpace(request.EWayBillNumber) ? null : request.EWayBillNumber.Trim(),
+            VehicleDetails = string.IsNullOrWhiteSpace(request.VehicleDetails) ? null : request.VehicleDetails.Trim()
         };
 
         decimal subtotal = 0m;
@@ -2040,6 +2046,8 @@ public class SaleService : ISaleService, IBillingService
             PrimaryPaymentMethod = s.PrimaryPaymentMethod,
             PrimaryPaymentMethodName = s.PrimaryPaymentMethod.ToString(),
             Notes = s.Notes,
+            EWayBillNumber = s.EWayBillNumber,
+            VehicleDetails = s.VehicleDetails,
             CancelledAt = s.CancelledAt,
             CancellationReason = s.CancellationReason,
             ReturnedAmount = totalReturnedAmount,

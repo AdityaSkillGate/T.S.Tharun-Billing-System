@@ -680,4 +680,37 @@ public class InventoryStockLedgerTests
         Assert.Equal(236m, updatedAfterIncl.SellingPrice);
         Assert.Equal(180m, updatedAfterIncl.PurchasePrice);
     }
+
+    [Fact]
+    public async Task CreateStockAdjustment_WithNewStockReasonAndIncrease_AddsStockAndRecordsReason()
+    {
+        using var context = CreateDbContext();
+        var inventoryService = new InventoryService(context, _tenantService);
+        var (_, variant) = await CreateSampleVariantAsync(context, "New Arrival Emulsion", "SKU-NEW-01", 400m, 300m);
+
+        var adjustment = await inventoryService.CreateStockAdjustmentAsync(new CreateStockAdjustmentRequest
+        {
+            BranchId = _branchTstpSklId,
+            Reason = StockAdjustmentReason.NewStock,
+            Notes = "Opening batch arrived at counter",
+            Items = new List<StockAdjustmentItemRequest>
+            {
+                new()
+                {
+                    ProductVariantId = variant.Id,
+                    AdjustmentType = StockAdjustmentType.Increase,
+                    Quantity = 12m,
+                    UnitCost = 300m,
+                    SellingPrice = 400m,
+                    IsSellingPriceGstInclusive = true
+                }
+            }
+        }, _userId);
+
+        Assert.Equal(StockAdjustmentReason.NewStock, adjustment.Reason);
+        Assert.Equal(12m, adjustment.Items.First().Quantity);
+
+        var stock = await context.BranchStocks.FirstAsync(s => s.BranchId == _branchTstpSklId && s.ProductVariantId == variant.Id);
+        Assert.Equal(12m, stock.CurrentStock);
+    }
 }

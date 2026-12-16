@@ -980,8 +980,8 @@ export const PurchasesPage: React.FC = () => {
                   <label className="block text-slate-700 font-semibold mb-1">Received Quantity *</label>
                   <QuantityStepper
                     value={itemQty}
-                    min={0.01}
-                    step={0.01}
+                    min={1}
+                    step={1}
                     size="md"
                     required
                     ariaLabel="Received quantity"
@@ -1080,8 +1080,8 @@ export const PurchasesPage: React.FC = () => {
                   <label className="block text-slate-700 font-semibold mb-1">Order Quantity *</label>
                   <QuantityStepper
                     value={itemQty}
-                    min={0.01}
-                    step={0.01}
+                    min={1}
+                    step={1}
                     size="md"
                     required
                     ariaLabel="Order quantity"
@@ -1175,8 +1175,8 @@ export const PurchasesPage: React.FC = () => {
                   <label className="block text-slate-700 font-semibold mb-1">Return Quantity *</label>
                   <QuantityStepper
                     value={itemQty}
-                    min={0.01}
-                    step={0.01}
+                    min={1}
+                    step={1}
                     size="md"
                     required
                     ariaLabel="Return quantity"

@@ -100,6 +100,8 @@ export interface SaleInvoice {
   balanceDue?: number;
 
   primaryPaymentMethodName?: string;
+  eWayBillNumber?: string;
+  vehicleDetails?: string;
   notes?: string;
 
   returnedAmount?: number;
@@ -298,8 +300,8 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
     .filter(Boolean)
     .join(', ');
   const mainBranchAddress = invoice.companyAddress || branchAddressSummary;
-  const headerPhone = invoice.companyPhone || phone;
-  const headerEmail = invoice.companyEmail || email;
+  const headerPhone = phone || invoice.companyPhone;
+  const headerEmail = email || invoice.companyEmail;
   const dispatchFromLabel = [
     branchName ? `${branchName}${invoice.branchCode ? ` (${invoice.branchCode})` : ''}` : '',
     branchAddressSummary,
@@ -454,97 +456,48 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
               </div>
             )}
 
-            {/* Seller Header: Centered Logo & 3-Line Tamil Lockup for T.S. Tharun Paints; Left-Aligned for UniTech */}
-            {brandKey === 'THARUN' ? (
-              <div className="grid grid-cols-12 items-start gap-2 pb-1.5 shrink-0">
-                <div className="col-span-3 text-[9px] leading-[1.3] pt-0.5 text-slate-600">
-                  <div className="font-bold text-slate-800 uppercase tracking-tight">
-                    {branchName || 'T.S. Tharun Paints'}
-                  </div>
-                  {invoice.branchCode && (
-                    <div className="font-mono text-[8.5px] font-semibold text-indigo-700">
-                      Branch: {invoice.branchCode}
-                    </div>
-                  )}
-                </div>
-
-                <div className="col-span-6 flex flex-col items-center text-center min-w-0">
-                  <div className="flex items-center justify-center gap-2.5">
-                    <BrandLogo
-                      companyCode={invoice.companyCode}
-                      companyName={displayCompanyName}
-                      branchCode={invoice.branchCode}
-                      gstin={gstin}
-                      size="md"
-                    />
-                    <BillCompanyWordmark brand={brandKey} centered />
-                  </div>
+            {/* Seller Header: Left-Aligned Logo + Wordmark + Main Office Address for both T.S. Tharun Paints & UniTech */}
+            <div className="flex items-start justify-between gap-2 pb-1.5 shrink-0">
+              <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                <BrandLogo
+                  companyCode={invoice.companyCode}
+                  companyName={displayCompanyName}
+                  branchCode={invoice.branchCode}
+                  gstin={gstin}
+                  size="md"
+                />
+                <div className="min-w-0">
+                  <BillCompanyWordmark brand={brandKey} />
                   {mainBranchAddress && (
-                    <div className="text-[8.75px] leading-[1.25] mt-1 text-slate-700 text-center">
-                      <span className="font-semibold">Main Office: </span>
-                      {mainBranchAddress}
-                    </div>
-                  )}
-                </div>
-
-                <div className={`col-span-3 text-right text-[9px] leading-[1.3] pt-0.5 min-w-0 ${themeText}`}>
-                  <div>
-                    <span className={themeMutedText}>Name : </span>
-                    <strong className="font-bold">{OFFICIAL_BANK_DETAILS.contactName}</strong>
-                  </div>
-                  {headerPhone && (
-                    <div>
-                      <span className={themeMutedText}>Phone : </span>
-                      <strong className="font-semibold">{headerPhone}</strong>
-                    </div>
-                  )}
-                  {headerEmail && (
-                    <div className="break-all">
-                      <span className={themeMutedText}>Email : </span>
-                      <strong className="font-medium">{headerEmail}</strong>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="flex items-start justify-between gap-2 pb-1.5 shrink-0">
-                <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                  <BrandLogo
-                    companyCode={invoice.companyCode}
-                    companyName={displayCompanyName}
-                    branchCode={invoice.branchCode}
-                    gstin={gstin}
-                    size="md"
-                  />
-                  <div className="min-w-0">
-                    <BillCompanyWordmark brand={brandKey} />
                     <div className="text-[8.75px] leading-[1.25] mt-0.5 text-slate-700 break-words">
-                      <span className="font-semibold">Main Branch / Head Office: </span>
+                      <span className="font-semibold">
+                        {brandKey === 'THARUN' ? 'Main Office: ' : 'Main Branch / Head Office: '}
+                      </span>
                       {mainBranchAddress}
-                    </div>
-                  </div>
-                </div>
-
-                <div className={`text-right text-[9px] leading-[1.3] shrink-0 max-w-[36%] ${themeText}`}>
-                  <div>
-                    <span className={themeMutedText}>Name : </span>
-                    <strong className="font-bold">{OFFICIAL_BANK_DETAILS.contactName}</strong>
-                  </div>
-                  {headerPhone && (
-                    <div>
-                      <span className={themeMutedText}>Phone : </span>
-                      <strong className="font-semibold">{headerPhone}</strong>
-                    </div>
-                  )}
-                  {headerEmail && (
-                    <div className="break-all">
-                      <span className={themeMutedText}>Email : </span>
-                      <strong className="font-medium">{headerEmail}</strong>
                     </div>
                   )}
                 </div>
               </div>
-            )}
+
+              <div className={`text-right text-[9px] leading-[1.3] shrink-0 max-w-[36%] ${themeText}`}>
+                <div>
+                  <span className={themeMutedText}>Name : </span>
+                  <strong className="font-bold">{OFFICIAL_BANK_DETAILS.contactName}</strong>
+                </div>
+                {headerPhone && (
+                  <div>
+                    <span className={themeMutedText}>Phone : </span>
+                    <strong className="font-semibold">{headerPhone}</strong>
+                  </div>
+                )}
+                {headerEmail && (
+                  <div className="break-all">
+                    <span className={themeMutedText}>Email : </span>
+                    <strong className="font-medium">{headerEmail}</strong>
+                  </div>
+                )}
+              </div>
+            </div>
 
             {/* Main Boxed Document Frame (stretches full printable height with extra space in center items table) */}
             <div className={`flex-1 flex flex-col border ${borderClass} ${divideClass} divide-y`}>
@@ -651,6 +604,18 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
                       {invoice.counterName || 'Counter 01'} · {invoice.cashierName || 'Staff'}
                     </span>
                   </div>
+                  {invoice.eWayBillNumber && (
+                    <div className="flex justify-between gap-2">
+                      <span className={`font-medium ${themeMutedText}`}>E-Way Bill No.</span>
+                      <span className="font-mono font-bold text-right">{invoice.eWayBillNumber}</span>
+                    </div>
+                  )}
+                  {invoice.vehicleDetails && (
+                    <div className="flex justify-between gap-2">
+                      <span className={`font-medium ${themeMutedText}`}>Vehicle Details</span>
+                      <span className="font-semibold text-right truncate max-w-[160px]">{invoice.vehicleDetails}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -726,9 +691,8 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
                       const sgstPct = item.sgstPercentage ?? (item.taxRatePercentage ? item.taxRatePercentage / 2 : 0);
                       const igstPct = item.igstPercentage ?? (item.taxRatePercentage ?? 0);
                       const unitShort = formatCompactUnit(item.unitName);
-                      const qtyFormatted = Number(item.quantity).toFixed(
-                        unitShort === 'Mtr' || unitShort === 'Ltr' || unitShort === 'Kg' ? 2 : 0
-                      );
+                      const qtyNum = Number(item.quantity || 0);
+                      const qtyFormatted = Number.isInteger(qtyNum) ? String(qtyNum) : Number(qtyNum.toFixed(2)).toString();
                       const showVariant =
                         item.variantName &&
                         item.variantName.trim() !== '' &&
@@ -737,9 +701,9 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
                       const returnedAmt = Number(item.returnedAmount || 0);
                       const isFullyReturned = returnedQty > 0 && returnedQty >= Number(item.quantity || 0) - 0.001;
                       const isPartiallyReturned = returnedQty > 0 && !isFullyReturned;
-                      const retQtyFormatted = returnedQty.toFixed(
-                        unitShort === 'Mtr' || unitShort === 'Ltr' || unitShort === 'Kg' ? 2 : 0
-                      );
+                      const retQtyFormatted = Number.isInteger(returnedQty)
+                        ? String(returnedQty)
+                        : Number(returnedQty.toFixed(2)).toString();
 
                       return (
                         <tr

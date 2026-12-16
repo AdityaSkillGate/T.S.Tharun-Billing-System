@@ -204,95 +204,47 @@ export const EstimatePrintModal: React.FC<EstimatePrintModalProps> = ({
             id="a4-estimate-print-area"
             className={`w-[210mm] max-w-full min-h-[264mm] mx-auto flex flex-col bg-white p-[7mm] pt-[8mm] shadow-lg border border-slate-300 text-[10px] leading-tight font-sans ${themeText}`}
           >
-            {/* Seller Header: Centered Logo & 3-Line Tamil Lockup for T.S. Tharun Paints */}
-            {brandKey === 'THARUN' ? (
-              <div className="grid grid-cols-12 items-start gap-2 pb-1.5 shrink-0">
-                <div className="col-span-3 text-[9px] leading-[1.3] pt-0.5 text-slate-600">
-                  <div className="font-bold text-slate-800 uppercase tracking-tight">
-                    {estimate.branchName || 'T.S. Tharun Paints'}
-                  </div>
-                  {estimate.branchCode && (
-                    <div className="font-mono text-[8.5px] font-semibold text-indigo-700">
-                      Branch: {estimate.branchCode}
-                    </div>
-                  )}
-                </div>
-
-                <div className="col-span-6 flex flex-col items-center text-center min-w-0">
-                  <div className="flex items-center justify-center gap-2.5">
-                    <BrandLogo
-                      companyName={displayCompanyName}
-                      branchCode={estimate.branchCode || undefined}
-                      gstin={estimate.companyGstin || undefined}
-                      size="md"
-                    />
-                    <BillCompanyWordmark brand={brandKey} centered />
-                  </div>
+            {/* Seller Header: Left-Aligned Logo + Wordmark + Main Office Address for both T.S. Tharun Paints & UniTech */}
+            <div className="flex items-start justify-between gap-2 pb-1.5 shrink-0">
+              <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                <BrandLogo
+                  companyName={displayCompanyName}
+                  branchCode={estimate.branchCode || undefined}
+                  gstin={estimate.companyGstin || undefined}
+                  size="md"
+                />
+                <div className="min-w-0">
+                  <BillCompanyWordmark brand={brandKey} />
                   {mainBranchAddress && (
-                    <div className="text-[8.75px] leading-[1.25] mt-1 text-slate-700 text-center">
-                      <span className="font-semibold">Main Office: </span>
-                      {mainBranchAddress}
-                    </div>
-                  )}
-                </div>
-
-                <div className={`col-span-3 text-right text-[9px] leading-[1.3] pt-0.5 min-w-0 ${themeText}`}>
-                  <div>
-                    <span className={themeMutedText}>Name : </span>
-                    <strong className="font-bold">{OFFICIAL_BANK_DETAILS.contactName}</strong>
-                  </div>
-                  {estimate.branchPhone && (
-                    <div>
-                      <span className={themeMutedText}>Phone : </span>
-                      <strong className="font-semibold">{estimate.branchPhone}</strong>
-                    </div>
-                  )}
-                  {estimate.branchEmail && (
-                    <div className="break-all">
-                      <span className={themeMutedText}>Email : </span>
-                      <strong className="font-medium">{estimate.branchEmail}</strong>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="flex items-start justify-between gap-2 pb-1.5 shrink-0">
-                <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                  <BrandLogo
-                    companyName={displayCompanyName}
-                    branchCode={estimate.branchCode || undefined}
-                    gstin={estimate.companyGstin || undefined}
-                    size="md"
-                  />
-                  <div className="min-w-0">
-                    <BillCompanyWordmark brand={brandKey} />
                     <div className="text-[8.75px] leading-[1.25] mt-0.5 text-slate-700 break-words">
-                      <span className="font-semibold">Main Branch / Head Office: </span>
+                      <span className="font-semibold">
+                        {brandKey === 'THARUN' ? 'Main Office: ' : 'Main Branch / Head Office: '}
+                      </span>
                       {mainBranchAddress}
-                    </div>
-                  </div>
-                </div>
-
-                <div className={`text-right text-[9px] leading-[1.3] shrink-0 max-w-[36%] ${themeText}`}>
-                  <div>
-                    <span className={themeMutedText}>Name : </span>
-                    <strong className="font-bold">{OFFICIAL_BANK_DETAILS.contactName}</strong>
-                  </div>
-                  {estimate.branchPhone && (
-                    <div>
-                      <span className={themeMutedText}>Phone : </span>
-                      <strong className="font-semibold">{estimate.branchPhone}</strong>
-                    </div>
-                  )}
-                  {estimate.branchEmail && (
-                    <div className="break-all">
-                      <span className={themeMutedText}>Email : </span>
-                      <strong className="font-medium">{estimate.branchEmail}</strong>
                     </div>
                   )}
                 </div>
               </div>
-            )}
+
+              <div className={`text-right text-[9px] leading-[1.3] shrink-0 max-w-[36%] ${themeText}`}>
+                <div>
+                  <span className={themeMutedText}>Name : </span>
+                  <strong className="font-bold">{OFFICIAL_BANK_DETAILS.contactName}</strong>
+                </div>
+                {estimate.branchPhone && (
+                  <div>
+                    <span className={themeMutedText}>Phone : </span>
+                    <strong className="font-semibold">{estimate.branchPhone}</strong>
+                  </div>
+                )}
+                {estimate.branchEmail && (
+                  <div className="break-all">
+                    <span className={themeMutedText}>Email : </span>
+                    <strong className="font-medium">{estimate.branchEmail}</strong>
+                  </div>
+                )}
+              </div>
+            </div>
 
             {/* Distinct Quotation Banner Strip */}
             <div className="bg-amber-600 text-white px-2.5 py-1 flex items-center justify-between border-x border-t border-amber-700 shrink-0">
@@ -465,9 +417,8 @@ export const EstimatePrintModal: React.FC<EstimatePrintModalProps> = ({
                   <tbody className="divide-y divide-slate-200 border-b border-slate-200">
                     {items.map((item, idx) => {
                       const unitShort = formatCompactUnit(item.unitName);
-                      const qtyFormatted = Number(item.quantity).toFixed(
-                        unitShort === 'Mtr' || unitShort === 'Ltr' || unitShort === 'Kg' ? 2 : 0
-                      );
+                      const qtyNum = Number(item.quantity || 0);
+                      const qtyFormatted = Number.isInteger(qtyNum) ? String(qtyNum) : Number(qtyNum.toFixed(2)).toString();
                       const showVariant =
                         item.variantName &&
                         item.variantName.trim() !== '' &&

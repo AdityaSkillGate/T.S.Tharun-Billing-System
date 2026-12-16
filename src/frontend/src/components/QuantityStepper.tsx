@@ -21,9 +21,9 @@ interface QuantityStepperProps {
 export const QuantityStepper: React.FC<QuantityStepperProps> = ({
   value,
   onChange,
-  min = 0.01,
+  min = 1,
   max,
-  step = 0.01,
+  step = 1,
   buttonStep = 1,
   size = 'sm',
   required = false,
@@ -31,11 +31,15 @@ export const QuantityStepper: React.FC<QuantityStepperProps> = ({
   className = '',
   inputClassName = '',
 }) => {
+  const isIntegerStep = step >= 1 && min >= 1;
   const numericValue = Number.isFinite(Number(value)) ? Number(value) : min;
   const decrementFloor = min > 0 && min < 1 ? 1 : min;
 
+  const normalizeQty = (raw: number) =>
+    isIntegerStep ? Math.round(raw) : Number(raw.toFixed(2));
+
   const handleDecrease = () => {
-    const nextRaw = Number((numericValue - buttonStep).toFixed(2));
+    const nextRaw = normalizeQty(numericValue - buttonStep);
     const clamped =
       numericValue > decrementFloor
         ? Math.max(decrementFloor, nextRaw)
@@ -44,7 +48,7 @@ export const QuantityStepper: React.FC<QuantityStepperProps> = ({
   };
 
   const handleIncrease = () => {
-    const nextRaw = Number((numericValue + buttonStep).toFixed(2));
+    const nextRaw = normalizeQty(numericValue + buttonStep);
     const clamped = max !== undefined ? Math.min(max, nextRaw) : nextRaw;
     onChange(clamped);
   };
@@ -55,7 +59,7 @@ export const QuantityStepper: React.FC<QuantityStepperProps> = ({
       onChange(min);
       return;
     }
-    let next = Math.max(min, parsed);
+    let next = Math.max(min, normalizeQty(parsed));
     if (max !== undefined) {
       next = Math.min(max, next);
     }

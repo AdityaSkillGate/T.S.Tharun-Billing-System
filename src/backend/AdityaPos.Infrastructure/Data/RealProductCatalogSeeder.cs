@@ -188,6 +188,27 @@ public static class RealProductCatalogSeeder
         new("Somany", "Bathware & Faucets", "SS SHOWER ARM", "6 Inch", "272220400021", "73249000", "PCS", 18m, 142.50m, 250.00m),
         new("Somany", "Bathware & Faucets", "SS SHOWER ARM WITH FLANGE", "225mm", "272220400131", "73249000", "PCS", 18m, 228.00m, 400.00m),
         new("Somany", "Bathware & Faucets", "SS FLANGE", "Standard", "272160811481", "84818020", "PCS", 18m, 17.10m, 30.00m),
+
+        // Asian Paints (from new supplier purchase invoices in Supplier-Order(Purchase))
+        new("Asian Paints", "Exterior Emulsions", "AP Apex Exterior Emulsion", "AB-17C - 900 Ml", "0012B102214", "320910", "CAN", 18m, 317.00m),
+        new("Asian Paints", "Exterior Emulsions", "AP Apex Exterior Emulsion", "AB 11 S - 19.5 Ltr", "0012OB17481", "320910", "PIL", 18m, 5670.00m),
+        new("Asian Paints", "Exterior Emulsions", "AP Ace Sparc Super White", "20 Ltr", "67162022320", "320910", "PIL", 18m, 2200.00m),
+        new("Asian Paints", "Exterior Emulsions", "AP Ace Exterior Emulsion", "AC2G - 20 Ltr", "00519608320", "320910", "PIL", 18m, 3409.00m),
+        new("Asian Paints", "Interior Emulsions", "AP Tractor Emulsion", "TE2 - 20 Ltr", "00579290320", "320910", "PIL", 18m, 2917.00m),
+        new("Asian Paints", "Interior Emulsions", "AP Tractor Emulsion", "TE2 - 4 Ltr", "00579290240", "320910", "CAN", 18m, 636.00m),
+        new("Asian Paints", "Waterproofing", "AP Damp Sheath Interior Classic White", "4 Ltr", "55030959240", "320910", "CAN", 18m, 706.00m),
+        new("Asian Paints", "Enamels & Wood Finishes", "AP Apcolite Gloss Enamel", "Br White - 200 Ml", "00260912120", "320890", "CAN", 18m, 71.00m),
+        new("Asian Paints", "Enamels & Wood Finishes", "AP Apcolite Gloss Enamel", "Deep Mahogany - 1 Ltr", "00014284210", "320890", "CAN", 18m, 274.00m),
+        new("Asian Paints", "Enamels & Wood Finishes", "AP Apcorustshield", "Phirozi - 1 Ltr", "56580121210", "320890", "CAN", 18m, 252.00m),
+        new("Asian Paints", "Enamels & Wood Finishes", "AP Apcorustshield", "Br White - 500 Ml", "56580912150", "320890", "CAN", 18m, 145.00m),
+        new("Asian Paints", "Enamels & Wood Finishes", "AP Apcorustshield", "P.O. Red - 500 Ml", "56580518150", "320890", "CAN", 18m, 147.00m),
+        new("Asian Paints", "Enamels & Wood Finishes", "AP WoodTech Touchwood Int/Ext Gloss", "Clear - 1 Ltr", "05620000210", "320890", "CAN", 18m, 283.00m),
+        new("Asian Paints", "Paint Colorants & Tinters", "AP Water Tint Colorant", "Deep Yellow - 1 Ltr", "67923558210", "321390", "CAN", 18m, 1536.00m),
+        new("Asian Paints", "Paint Colorants & Tinters", "AP Water Tint Colorant", "WT Magenta - 1 Ltr", "67926338210", "321390", "CAN", 18m, 1013.00m),
+        new("Asian Paints", "Paint Colorants & Tinters", "AP Water Tint Colorant", "Bright Red - 1 Ltr", "67926902210", "321390", "CAN", 18m, 515.00m),
+        new("Asian Paints", "Paint Colorants & Tinters", "AP Water Tint Colorant", "Bright Orange Yellow - 1 Ltr", "67926903210", "321390", "CAN", 18m, 551.00m),
+        new("Asian Paints", "Paint Colorants & Tinters", "AP Water Tint Colorant", "WT Black - 1 Ltr", "67926904210", "321390", "CAN", 18m, 411.00m),
+        new("Asian Paints", "Paint Colorants & Tinters", "AP Water Tint Colorant", "Bright Yellow - 1 Ltr", "67926905210", "321390", "CAN", 18m, 572.00m),
     };
 
     public static IReadOnlyList<CatalogItemSpec> GetCatalogItems() => CatalogItems;
@@ -345,7 +366,63 @@ public static class RealProductCatalogSeeder
             await context.SaveChangesAsync(cancellationToken);
         }
 
-        // 2. Ensure required units and tax rates exist
+        // 2–4. Seed products idempotently with zero opening stock
+        var (productsCreated, variantsCreated, zeroStocksCreated) =
+            await ImportCatalogItemsInternalAsync(context, tenant.Id, activeBranches, cancellationToken);
+
+        // 5. Ensure production users (SuperAdmin, Admin Owner, and 5 dedicated Branch Counter logins)
+        var seeder = new DatabaseSeeder(context, passwordHasher,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<DatabaseSeeder>.Instance);
+        var ensuredUsernames = await seeder.EnsureProductionUsersAsync(tenant.Id, resetPasswordsForDefaults: false, cancellationToken);
+
+        logger.LogInformation(
+            "Clean catalog reset completed: {Products} products, {Variants} variants, {Stocks} zero-stock branch rows, users: {Users}.",
+            productsCreated, variantsCreated, zeroStocksCreated, string.Join(", ", ensuredUsernames));
+
+        return new ResetSummary(productsCreated, variantsCreated, zeroStocksCreated, ensuredUsernames);
+    }
+
+    /// <summary>
+    /// Idempotently inserts any missing items from CatalogItems (matching by SKU) into an already-populated database,
+    /// without removing or modifying existing products, variants, sales, or branch stock counts.
+    /// </summary>
+    public static async Task<(int ProductsCreated, int VariantsCreated, int ZeroStocksCreated)> SyncMissingRealProductsAsync(
+        AppDbContext context,
+        ILogger logger,
+        CancellationToken cancellationToken = default)
+    {
+        var tenant = await context.Tenants
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(t => t.Code == "TSTP" && !t.IsDeleted, cancellationToken)
+            ?? await context.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => !t.IsDeleted, cancellationToken);
+        if (tenant == null)
+        {
+            return (0, 0, 0);
+        }
+
+        var activeBranches = await context.Branches
+            .IgnoreQueryFilters()
+            .Where(b => b.TenantId == tenant.Id && b.IsActive && !b.IsDeleted)
+            .OrderBy(b => b.BranchCode)
+            .ToListAsync(cancellationToken);
+
+        var result = await ImportCatalogItemsInternalAsync(context, tenant.Id, activeBranches, cancellationToken);
+        if (result.VariantsCreated > 0 || result.ZeroStocksCreated > 0)
+        {
+            logger.LogInformation(
+                "Synced {Products} missing products, {Variants} variants, and {Stocks} zero-stock branch entries from supplier catalog.",
+                result.ProductsCreated, result.VariantsCreated, result.ZeroStocksCreated);
+        }
+
+        return result;
+    }
+
+    private static async Task<(int ProductsCreated, int VariantsCreated, int ZeroStocksCreated)> ImportCatalogItemsInternalAsync(
+        AppDbContext context,
+        Guid tenantId,
+        IReadOnlyList<AdityaPos.Core.Entities.Organization.Branch> activeBranches,
+        CancellationToken cancellationToken)
+    {
         var unitSpecs = new (string Code, string Name, string Symbol, bool AllowDecimals)[]
         {
             ("PCS", "Piece", "pc", false),
@@ -361,7 +438,7 @@ public static class RealProductCatalogSeeder
         };
 
         var existingUnits = await context.Units.IgnoreQueryFilters()
-            .Where(u => u.TenantId == tenant.Id && !u.IsDeleted)
+            .Where(u => u.TenantId == tenantId && !u.IsDeleted)
             .ToListAsync(cancellationToken);
         var unitMap = existingUnits.ToDictionary(u => u.Code, StringComparer.OrdinalIgnoreCase);
 
@@ -370,7 +447,7 @@ public static class RealProductCatalogSeeder
             if (unitMap.ContainsKey(us.Code)) continue;
             var u = new Unit
             {
-                TenantId = tenant.Id,
+                TenantId = tenantId,
                 Code = us.Code,
                 Name = us.Name,
                 Symbol = us.Symbol,
@@ -383,14 +460,14 @@ public static class RealProductCatalogSeeder
         }
 
         var existingTaxes = await context.TaxRates.IgnoreQueryFilters()
-            .Where(t => t.TenantId == tenant.Id && !t.IsDeleted)
+            .Where(t => t.TenantId == tenantId && !t.IsDeleted)
             .ToListAsync(cancellationToken);
         var gst18 = existingTaxes.FirstOrDefault(t => t.RatePercentage == 18m);
         if (gst18 == null)
         {
             gst18 = new TaxRate
             {
-                TenantId = tenant.Id,
+                TenantId = tenantId,
                 Name = "GST 18%",
                 RatePercentage = 18m,
                 CgstRate = 9m,
@@ -402,70 +479,160 @@ public static class RealProductCatalogSeeder
         }
         await context.SaveChangesAsync(cancellationToken);
 
-        // 3. Create Brands and Categories cleanly
+        var existingBrands = await context.Brands.IgnoreQueryFilters()
+            .Where(b => b.TenantId == tenantId && !b.IsDeleted)
+            .ToListAsync(cancellationToken);
         var brandMap = new Dictionary<string, Brand>(StringComparer.OrdinalIgnoreCase);
+        var usedBrandCodes = new HashSet<string>(existingBrands.Select(b => b.Code), StringComparer.OrdinalIgnoreCase);
+        foreach (var eb in existingBrands)
+        {
+            brandMap.TryAdd(eb.Name, eb);
+        }
+
         int brandIdx = 1;
         foreach (var bName in CatalogItems.Select(x => x.BrandName).Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            var code = new string(bName.Where(char.IsLetterOrDigit).Take(6).ToArray()).ToUpperInvariant();
+            if (brandMap.ContainsKey(bName)) continue;
+            var codePrefix = new string(bName.Where(char.IsLetterOrDigit).Take(6).ToArray()).ToUpperInvariant();
+            string candidateCode;
+            do
+            {
+                candidateCode = string.IsNullOrEmpty(codePrefix) ? $"BRD{brandIdx:00}" : $"{codePrefix}-{brandIdx:00}";
+                brandIdx++;
+            } while (!usedBrandCodes.Add(candidateCode));
+
             var b = new Brand
             {
-                TenantId = tenant.Id,
+                TenantId = tenantId,
                 Name = bName,
-                Code = string.IsNullOrEmpty(code) ? $"BRD{brandIdx:00}" : $"{code}-{brandIdx:00}",
+                Code = candidateCode,
                 Description = $"{bName} supplied product range",
                 IsActive = true
             };
             context.Brands.Add(b);
             brandMap[bName] = b;
-            brandIdx++;
         }
 
+        var existingCategories = await context.Categories.IgnoreQueryFilters()
+            .Where(c => c.TenantId == tenantId && !c.IsDeleted)
+            .ToListAsync(cancellationToken);
         var categoryMap = new Dictionary<string, Category>(StringComparer.OrdinalIgnoreCase);
+        var usedCategoryCodes = new HashSet<string>(existingCategories.Select(c => c.Code), StringComparer.OrdinalIgnoreCase);
+        foreach (var ec in existingCategories)
+        {
+            categoryMap.TryAdd(ec.Name, ec);
+        }
+
         int catIdx = 1;
         foreach (var cName in CatalogItems.Select(x => x.CategoryName).Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            var code = new string(cName.Where(char.IsLetterOrDigit).Take(6).ToArray()).ToUpperInvariant();
+            if (categoryMap.ContainsKey(cName)) continue;
+            var codePrefix = new string(cName.Where(char.IsLetterOrDigit).Take(6).ToArray()).ToUpperInvariant();
+            string candidateCode;
+            do
+            {
+                candidateCode = $"CAT-{codePrefix}-{catIdx:00}";
+                catIdx++;
+            } while (!usedCategoryCodes.Add(candidateCode));
+
             var c = new Category
             {
-                TenantId = tenant.Id,
+                TenantId = tenantId,
                 Name = cName,
-                Code = $"CAT-{code}-{catIdx:00}",
+                Code = candidateCode,
                 Description = $"{cName} products",
                 IsActive = true
             };
             context.Categories.Add(c);
             categoryMap[cName] = c;
-            catIdx++;
         }
         await context.SaveChangesAsync(cancellationToken);
 
-        // 4. Group deduplicated items into Product + ProductVariant (preserving exact unique SKU list)
+        var existingProducts = await context.Products.IgnoreQueryFilters()
+            .Include(p => p.Brand)
+            .Where(p => p.TenantId == tenantId && !p.IsDeleted)
+            .ToListAsync(cancellationToken);
+        var productCache = new Dictionary<string, Product>(StringComparer.OrdinalIgnoreCase);
+        var usedProductCodes = new HashSet<string>(existingProducts.Select(p => p.Code), StringComparer.OrdinalIgnoreCase);
+        foreach (var ep in existingProducts)
+        {
+            var epKey = $"{ep.Brand?.Name ?? string.Empty}||{ep.Name}||{ep.HsnCode ?? string.Empty}";
+            productCache.TryAdd(epKey, ep);
+        }
+
+        var existingVariants = await context.ProductVariants.IgnoreQueryFilters()
+            .Include(v => v.Product)
+            .Where(v => v.TenantId == tenantId && !v.IsDeleted)
+            .ToListAsync(cancellationToken);
+        var variantBySku = new Dictionary<string, ProductVariant>(StringComparer.OrdinalIgnoreCase);
+        foreach (var ev in existingVariants)
+        {
+            variantBySku.TryAdd(ev.SKU.Trim(), ev);
+        }
+
+        var existingStockKeys = new HashSet<(Guid BranchId, Guid VariantId)>(
+            await context.BranchStocks.IgnoreQueryFilters()
+                .Where(bs => bs.TenantId == tenantId && !bs.IsDeleted)
+                .Select(bs => new { bs.BranchId, bs.ProductVariantId })
+                .ToListAsync(cancellationToken)
+                .ContinueWith(t => t.Result.Select(x => (x.BranchId, x.ProductVariantId)), cancellationToken));
+
         int productsCreated = 0;
         int variantsCreated = 0;
         int zeroStocksCreated = 0;
-
-        var productCache = new Dictionary<string, Product>(StringComparer.OrdinalIgnoreCase);
         int prodSeq = 1;
         var seenSkus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var spec in CatalogItems)
         {
-            if (!seenSkus.Add(spec.Sku))
-                continue; // safety deduplication
+            var normalizedSku = spec.Sku.Trim();
+            if (!seenSkus.Add(normalizedSku))
+                continue;
+
+            if (variantBySku.TryGetValue(normalizedSku, out var existingVariant))
+            {
+                // Preserve existing prices and branch stocks; only ensure missing zero-stock branch rows exist
+                foreach (var branch in activeBranches)
+                {
+                    if (!existingStockKeys.Add((branch.Id, existingVariant.Id))) continue;
+                    context.BranchStocks.Add(new BranchStock
+                    {
+                        TenantId = tenantId,
+                        CompanyId = branch.CompanyId,
+                        BranchId = branch.Id,
+                        ProductId = existingVariant.ProductId,
+                        ProductVariantId = existingVariant.Id,
+                        CurrentStock = 0m,
+                        AllocatedStock = 0m,
+                        MinStockLevel = 5m,
+                        MaxStockLevel = 500m,
+                        ReorderPoint = 5m,
+                        LastStockMovementAt = DateTime.UtcNow
+                    });
+                    zeroStocksCreated++;
+                }
+                continue;
+            }
 
             var prodKey = $"{spec.BrandName}||{spec.ProductName}||{spec.HsnCode}";
             if (!productCache.TryGetValue(prodKey, out var product))
             {
+                string nextProdCode;
+                do
+                {
+                    nextProdCode = $"PRD-{prodSeq:0000}";
+                    prodSeq++;
+                } while (!usedProductCodes.Add(nextProdCode));
+
                 var brand = brandMap[spec.BrandName];
                 var category = categoryMap[spec.CategoryName];
                 product = new Product
                 {
-                    TenantId = tenant.Id,
+                    TenantId = tenantId,
                     CategoryId = category.Id,
                     BrandId = brand.Id,
                     Name = spec.ProductName,
-                    Code = $"PRD-{prodSeq:0000}",
+                    Code = nextProdCode,
                     HsnCode = spec.HsnCode,
                     Description = $"{spec.BrandName} — {spec.ProductName}",
                     IsActive = true
@@ -473,7 +640,6 @@ public static class RealProductCatalogSeeder
                 context.Products.Add(product);
                 productCache[prodKey] = product;
                 productsCreated++;
-                prodSeq++;
             }
 
             decimal purchaseInclGst = decimal.Round(spec.PurchaseRateExclGst * (1m + spec.GstRatePct / 100m), 2);
@@ -488,11 +654,11 @@ public static class RealProductCatalogSeeder
 
             var variant = new ProductVariant
             {
-                TenantId = tenant.Id,
+                TenantId = tenantId,
                 Product = product,
                 ProductId = product.Id,
                 VariantName = spec.VariantName,
-                SKU = spec.Sku,
+                SKU = normalizedSku,
                 UnitId = unit.Id,
                 TaxRateId = gst18.Id,
                 PurchasePrice = purchaseInclGst,
@@ -503,13 +669,14 @@ public static class RealProductCatalogSeeder
                 IsActive = true
             };
             context.ProductVariants.Add(variant);
+            variantBySku[normalizedSku] = variant;
             variantsCreated++;
 
             foreach (var branch in activeBranches)
             {
                 context.BranchStocks.Add(new BranchStock
                 {
-                    TenantId = tenant.Id,
+                    TenantId = tenantId,
                     CompanyId = branch.CompanyId,
                     BranchId = branch.Id,
                     Product = product,
@@ -528,16 +695,6 @@ public static class RealProductCatalogSeeder
         }
 
         await context.SaveChangesAsync(cancellationToken);
-
-        // 5. Ensure production users (SuperAdmin, Admin Owner, and 5 dedicated Branch Counter logins)
-        var seeder = new DatabaseSeeder(context, passwordHasher,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<DatabaseSeeder>.Instance);
-        var ensuredUsernames = await seeder.EnsureProductionUsersAsync(tenant.Id, resetPasswordsForDefaults: false, cancellationToken);
-
-        logger.LogInformation(
-            "Clean catalog reset completed: {Products} products, {Variants} variants, {Stocks} zero-stock branch rows, users: {Users}.",
-            productsCreated, variantsCreated, zeroStocksCreated, string.Join(", ", ensuredUsernames));
-
-        return new ResetSummary(productsCreated, variantsCreated, zeroStocksCreated, ensuredUsernames);
+        return (productsCreated, variantsCreated, zeroStocksCreated);
     }
 }

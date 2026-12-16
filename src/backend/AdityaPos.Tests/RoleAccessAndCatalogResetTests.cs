@@ -47,8 +47,8 @@ public class RoleAccessAndCatalogResetTests
             var summary = await RealProductCatalogSeeder.PurgeSampleDataAndImportRealProductsAsync(
                 context, passwordHasher, NullLogger.Instance);
 
-            Assert.Equal(141, summary.VariantsCreated);
-            Assert.Equal(141 * 5, summary.ZeroBranchStocksCreated);
+            Assert.Equal(160, summary.VariantsCreated);
+            Assert.Equal(160 * 5, summary.ZeroBranchStocksCreated);
         }
 
         using (var verifyContext = CreateDbContext(tenantService, dbName))
@@ -61,11 +61,11 @@ public class RoleAccessAndCatalogResetTests
             Assert.Equal(0, await verifyContext.StockTransactions.IgnoreQueryFilters().CountAsync());
 
             var variants = await verifyContext.ProductVariants.IgnoreQueryFilters().ToListAsync();
-            Assert.Equal(141, variants.Count);
-            Assert.Equal(141, variants.Select(v => v.SKU).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            Assert.Equal(160, variants.Count);
+            Assert.Equal(160, variants.Select(v => v.SKU).Distinct(StringComparer.OrdinalIgnoreCase).Count());
 
             var stocks = await verifyContext.BranchStocks.IgnoreQueryFilters().ToListAsync();
-            Assert.Equal(141 * 5, stocks.Count);
+            Assert.Equal(160 * 5, stocks.Count);
             Assert.All(stocks, bs => Assert.Equal(0m, bs.CurrentStock));
 
             // Check 5 single-branch counter users + passwords
@@ -228,6 +228,65 @@ public class RoleAccessAndCatalogResetTests
         var custCtrlSuper = new CustomersController(custSvc, arSvc, superUserCtx, gstinSvc);
         var creditsAllowed = await custCtrlSuper.GetGstinCreditsDiagnostics(false, CancellationToken.None);
         Assert.IsType<OkObjectResult>(creditsAllowed);
+    }
+
+    [Fact]
+    public async Task SyncMissingRealProductsAsync_ShouldAddMissingAsianPaintsWithoutOverwritingExistingStock()
+    {
+        var dbName = Guid.NewGuid().ToString();
+        var tenantService = new MockTenantService();
+        var passwordHasher = new PasswordHasher();
+
+        using (var context = CreateDbContext(tenantService, dbName))
+        {
+            var seeder = new DatabaseSeeder(context, passwordHasher, NullLogger<DatabaseSeeder>.Instance);
+            await seeder.SeedAsync();
+            await RealProductCatalogSeeder.PurgeSampleDataAndImportRealProductsAsync(
+                context, passwordHasher, NullLogger.Instance);
+
+            // Simulate counter staff adding real stock to an existing item, and remove Asian Paints items
+            // to mirror an older database before the new supplier bills arrived.
+            var existingStock = await context.BranchStocks.IgnoreQueryFilters()
+                .FirstAsync(bs => bs.ProductVariant != null && bs.ProductVariant.SKU == "10ADCC315PW-20K");
+            existingStock.CurrentStock = 34m;
+
+            var apBrand = await context.Brands.IgnoreQueryFilters().FirstAsync(b => b.Name == "Asian Paints");
+            var apVariants = await context.ProductVariants.IgnoreQueryFilters()
+                .Where(v => v.Product != null && v.Product.BrandId == apBrand.Id)
+                .ToListAsync();
+            var apVariantIds = apVariants.Select(v => v.Id).ToHashSet();
+            var apStocks = await context.BranchStocks.IgnoreQueryFilters()
+                .Where(bs => apVariantIds.Contains(bs.ProductVariantId))
+                .ToListAsync();
+            var apProducts = await context.Products.IgnoreQueryFilters()
+                .Where(p => p.BrandId == apBrand.Id)
+                .ToListAsync();
+
+            context.BranchStocks.RemoveRange(apStocks);
+            context.ProductVariants.RemoveRange(apVariants);
+            context.Products.RemoveRange(apProducts);
+            context.Brands.Remove(apBrand);
+            await context.SaveChangesAsync();
+        }
+
+        using (var syncContext = CreateDbContext(tenantService, dbName))
+        {
+            var syncResult = await RealProductCatalogSeeder.SyncMissingRealProductsAsync(
+                syncContext, NullLogger.Instance);
+
+            Assert.Equal(19, syncResult.VariantsCreated);
+            Assert.Equal(19 * 5, syncResult.ZeroStocksCreated);
+            Assert.Equal(160, await syncContext.ProductVariants.IgnoreQueryFilters().CountAsync(v => !v.IsDeleted));
+
+            var preservedStock = await syncContext.BranchStocks.IgnoreQueryFilters()
+                .FirstAsync(bs => bs.ProductVariant != null && bs.ProductVariant.SKU == "10ADCC315PW-20K");
+            Assert.Equal(34m, preservedStock.CurrentStock);
+
+            var secondRun = await RealProductCatalogSeeder.SyncMissingRealProductsAsync(
+                syncContext, NullLogger.Instance);
+            Assert.Equal(0, secondRun.VariantsCreated);
+            Assert.Equal(0, secondRun.ZeroStocksCreated);
+        }
     }
 
     private sealed class StubNoopGstinClient : IGstinApiClient

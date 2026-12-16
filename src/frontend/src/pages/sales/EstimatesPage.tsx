@@ -1120,8 +1120,8 @@ export const EstimatesPage: React.FC<{ onNavigateToReports?: () => void }> = ({
                             <td className="py-2 px-2 text-center">
                               <QuantityStepper
                                 value={line.quantity}
-                                min={0.01}
-                                step={0.01}
+                                min={1}
+                                step={1}
                                 size="sm"
                                 ariaLabel={`${line.productName} quantity`}
                                 onChange={(nextQty) => {

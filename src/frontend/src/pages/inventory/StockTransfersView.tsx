@@ -1248,8 +1248,8 @@ export const StockTransfersView: React.FC<StockTransfersViewProps> = ({
                       <div>
                         <QuantityStepper
                           value={line.quantity}
-                          min={0.01}
-                          step={0.01}
+                          min={1}
+                          step={1}
                           size="sm"
                           required
                           ariaLabel="Transfer line quantity"
@@ -1436,7 +1436,7 @@ export const StockTransfersView: React.FC<StockTransfersViewProps> = ({
                             value={line.receivedGood}
                             min={0}
                             max={line.inTransitQty}
-                            step={0.01}
+                            step={1}
                             size="sm"
                             ariaLabel={`${line.productName} received quantity`}
                             onChange={(val) => {
@@ -1450,7 +1450,7 @@ export const StockTransfersView: React.FC<StockTransfersViewProps> = ({
                           <QuantityStepper
                             value={line.damaged}
                             min={0}
-                            step={0.01}
+                            step={1}
                             size="sm"
                             ariaLabel={`${line.productName} damaged quantity`}
                             onChange={(val) => {
@@ -1467,7 +1467,7 @@ export const StockTransfersView: React.FC<StockTransfersViewProps> = ({
                           <QuantityStepper
                             value={line.missing}
                             min={0}
-                            step={0.01}
+                            step={1}
                             size="sm"
                             ariaLabel={`${line.productName} missing quantity`}
                             onChange={(val) => {

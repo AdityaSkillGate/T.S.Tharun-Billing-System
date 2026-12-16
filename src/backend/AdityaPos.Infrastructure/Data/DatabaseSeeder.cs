@@ -1351,8 +1351,8 @@ public class DatabaseSeeder
                 LegalName = "T.S. Tharun Paints",
                 TradeName = "T.S. Tharun Paints",
                 GSTIN = "33EXLPS0720R2ZV",
-                AddressLine1 = "823/3, Thiruvenkadam Road, near Gomathi Amman Matriculation School",
-                City = "Sankarankovil",
+                AddressLine1 = "DOOR NO-695, THIRUVENKADAM ROAD, NEAR NEW BUS STAND",
+                City = "Sankarankoil, Tenkasi",
                 State = "Tamil Nadu",
                 StateCode = "33",
                 Pincode = "627756",
@@ -1368,8 +1368,8 @@ public class DatabaseSeeder
             tharunCompany.LegalName = "T.S. Tharun Paints";
             tharunCompany.TradeName = "T.S. Tharun Paints";
             tharunCompany.GSTIN = "33EXLPS0720R2ZV";
-            tharunCompany.AddressLine1 = "823/3, Thiruvenkadam Road, near Gomathi Amman Matriculation School";
-            tharunCompany.City = "Sankarankovil";
+            tharunCompany.AddressLine1 = "DOOR NO-695, THIRUVENKADAM ROAD, NEAR NEW BUS STAND";
+            tharunCompany.City = "Sankarankoil, Tenkasi";
             tharunCompany.State = "Tamil Nadu";
             tharunCompany.StateCode = "33";
             tharunCompany.Pincode = "627756";
@@ -1395,7 +1395,7 @@ public class DatabaseSeeder
                 State = "Tamil Nadu",
                 StateCode = "33",
                 Pincode = "625020",
-                Phone = "97505 07565",
+                Phone = "9487857565",
                 Email = "unitechmdu2013@gmail.com",
                 Currency = "INR",
                 CurrencySymbol = "₹"
@@ -1412,7 +1412,7 @@ public class DatabaseSeeder
             unitechCompany.State = "Tamil Nadu";
             unitechCompany.StateCode = "33";
             unitechCompany.Pincode = "625020";
-            unitechCompany.Phone = "97505 07565";
+            unitechCompany.Phone = "9487857565";
             unitechCompany.Email = "unitechmdu2013@gmail.com";
         }
         await _context.SaveChangesAsync();
@@ -1466,8 +1466,8 @@ public class DatabaseSeeder
         tstpSkl.Name = "T.S. Tharun Paints – Sankarankovil";
         tstpSkl.IsMainBranch = true;
         tstpSkl.IsActive = true;
-        tstpSkl.AddressLine1 = "823/3, Thiruvenkadam Road, near Gomathi Amman Matriculation School";
-        tstpSkl.City = "Sankarankovil";
+        tstpSkl.AddressLine1 = "DOOR NO-695, THIRUVENKADAM ROAD, NEAR NEW BUS STAND";
+        tstpSkl.City = "Sankarankoil, Tenkasi";
         tstpSkl.State = "Tamil Nadu";
         tstpSkl.StateCode = "33";
         tstpSkl.Pincode = "627756";
@@ -1513,7 +1513,7 @@ public class DatabaseSeeder
         utMdu.State = "Tamil Nadu";
         utMdu.StateCode = "33";
         utMdu.Pincode = "625020";
-        utMdu.Phone = "97505 07565";
+        utMdu.Phone = "9487857565";
         utMdu.Email = "unitechmdu2013@gmail.com";
         utMdu.InvoicePrefix = "UT-MDU";
 
@@ -1529,12 +1529,12 @@ public class DatabaseSeeder
         utTnv.Name = "UniTech – Tirunelveli";
         utTnv.IsMainBranch = false;
         utTnv.IsActive = true;
-        utTnv.AddressLine1 = "26, Anbu Nagar, Swimming Pool Street, Perumalpuram";
-        utTnv.City = "Tirunelveli";
+        utTnv.AddressLine1 = "ANBU NAGAR ,SWIMMING FOOL STREET, PERUMALPURAM";
+        utTnv.City = "TIRUNELVELI";
         utTnv.State = "Tamil Nadu";
         utTnv.StateCode = "33";
         utTnv.Pincode = "627007";
-        utTnv.Phone = "0462 4802995";
+        utTnv.Phone = "9487857565";
         utTnv.Email = "unitechmdu2013@gmail.com";
         utTnv.InvoicePrefix = "UT-TNV";
 
@@ -1550,13 +1550,13 @@ public class DatabaseSeeder
         utSkl.Name = "UniTech – Sankarankovil";
         utSkl.IsMainBranch = false;
         utSkl.IsActive = true;
-        utSkl.AddressLine1 = "Thiruvengadam Salai, near Gomathi Ambal Matriculation School";
-        utSkl.City = "Sankarankovil";
-        utSkl.State = "Tamil Nadu";
+        utSkl.AddressLine1 = "715, Near New Bus Stand, Thiruvenkatam Salai";
+        utSkl.City = "Sankrankovil, Tenkasi";
+        utSkl.State = "Tamilnadu";
         utSkl.StateCode = "33";
         utSkl.Pincode = "627756";
-        utSkl.Phone = "97505 07565";
-        utSkl.Email = "unitechmdu2013@gmail.com";
+        utSkl.Phone = "9487857565";
+        utSkl.Email = "unitechsnkl2020@gmail.com";
         utSkl.InvoicePrefix = "UT-SKL";
 
         // Deactivate old mock branch BR-SRD-01 and its obsolete counter/stock so only 5 official branches appear
@@ -1752,6 +1752,76 @@ public class DatabaseSeeder
         }
 
         _logger.LogInformation("Multi-company (2 Companies) and 5 Branches architecture successfully initialized and synced for {TenantName}.", tenant.Name);
+    }
+
+    public async Task SyncCompanyAndBranchProfilesAsync(CancellationToken cancellationToken = default)
+    {
+        var tenant = await _context.Tenants.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(t => t.Code == "TSTP" && !t.IsDeleted, cancellationToken)
+            ?? await _context.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => !t.IsDeleted, cancellationToken);
+
+        if (tenant == null) return;
+
+        var tharunCompany = await _context.Companies.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(c => c.TenantId == tenant.Id && (c.GSTIN == "33EXLPS0720R2ZV" || c.TradeName.Contains("Tharun")), cancellationToken);
+        if (tharunCompany != null)
+        {
+            tharunCompany.AddressLine1 = "DOOR NO-695, THIRUVENKADAM ROAD, NEAR NEW BUS STAND";
+            tharunCompany.City = "Sankarankoil, Tenkasi";
+            tharunCompany.State = "Tamil Nadu";
+            tharunCompany.Pincode = "627756";
+            tharunCompany.Phone = "97505 07565";
+            tharunCompany.Email = "t.s.tharunpaints@gmail.com";
+        }
+
+        var unitechCompany = await _context.Companies.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(c => c.TenantId == tenant.Id && (c.GSTIN == "33EXLPS0720R1ZW" || c.TradeName.Contains("UniTech")), cancellationToken);
+        if (unitechCompany != null)
+        {
+            unitechCompany.Phone = "9487857565";
+            unitechCompany.Email = "unitechmdu2013@gmail.com";
+        }
+
+        var branches = await _context.Branches.IgnoreQueryFilters()
+            .Where(b => b.TenantId == tenant.Id && !b.IsDeleted)
+            .ToListAsync(cancellationToken);
+
+        foreach (var b in branches)
+        {
+            switch (b.BranchCode)
+            {
+                case "TSTP-SKL":
+                    b.AddressLine1 = "DOOR NO-695, THIRUVENKADAM ROAD, NEAR NEW BUS STAND";
+                    b.City = "Sankarankoil, Tenkasi";
+                    b.State = "Tamil Nadu";
+                    b.Pincode = "627756";
+                    b.Phone = "97505 07565";
+                    b.Email = "t.s.tharunpaints@gmail.com";
+                    break;
+                case "UT-MDU":
+                    b.Phone = "9487857565";
+                    b.Email = "unitechmdu2013@gmail.com";
+                    break;
+                case "UT-TNV":
+                    b.AddressLine1 = "ANBU NAGAR ,SWIMMING FOOL STREET, PERUMALPURAM";
+                    b.City = "TIRUNELVELI";
+                    b.State = "Tamil Nadu";
+                    b.Pincode = "627007";
+                    b.Phone = "9487857565";
+                    b.Email = "unitechmdu2013@gmail.com";
+                    break;
+                case "UT-SKL":
+                    b.AddressLine1 = "715, Near New Bus Stand, Thiruvenkatam Salai";
+                    b.City = "Sankrankovil, Tenkasi";
+                    b.State = "Tamilnadu";
+                    b.Pincode = "627756";
+                    b.Phone = "9487857565";
+                    b.Email = "unitechsnkl2020@gmail.com";
+                    break;
+            }
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<string>> EnsureProductionUsersAsync(

@@ -819,4 +819,70 @@ public class SalesAndBillingTests
 
         Assert.Contains("already exists", ex.Message);
     }
+
+    [Fact]
+    public async Task CheckoutAndUpdateSale_WithEWayBillVehicleAndRupeeDiscounts_PersistsAccurately()
+    {
+        using var context = CreateDbContext();
+        var inventoryService = new InventoryService(context, _tenantService);
+        var saleService = new SaleService(context, _tenantService, inventoryService);
+        var variant = await CreateProductVariantAsync(context, sellingPrice: 500m, stockQty: 20m);
+
+        var created = await saleService.CheckoutSaleAsync(new CheckoutSaleRequest
+        {
+            BranchId = _branchId,
+            CustomerName = "Lakshmi Constructions",
+            DocumentType = DocumentType.GstTaxInvoice,
+            PrimaryPaymentMethod = PaymentMethodType.Cash,
+            PaidAmount = 850m,
+            BillDiscountPercentage = 0m,
+            BillDiscountAmount = 50m,
+            EWayBillNumber = "331009988776",
+            VehicleDetails = "TN-76-AB-4321 (Tempo)",
+            Items = new List<CheckoutSaleItemRequest>
+            {
+                new()
+                {
+                    ProductVariantId = variant.Id,
+                    Quantity = 2m,
+                    UnitPrice = 500m,
+                    DiscountPercentage = 0m,
+                    DiscountAmount = 100m
+                }
+            }
+        }, _cashierId);
+
+        Assert.Equal("331009988776", created.EWayBillNumber);
+        Assert.Equal("TN-76-AB-4321 (Tempo)", created.VehicleDetails);
+        Assert.Equal(850m, created.GrandTotal);
+        Assert.Equal(100m, created.Items.First().DiscountAmount);
+        Assert.Equal(50m, created.BillDiscountAmount);
+
+        var updated = await saleService.UpdateSaleAsync(created.Id, new CheckoutSaleRequest
+        {
+            BranchId = _branchId,
+            CustomerName = "Lakshmi Constructions",
+            DocumentType = DocumentType.GstTaxInvoice,
+            PrimaryPaymentMethod = PaymentMethodType.UPI,
+            PaidAmount = 850m,
+            BillDiscountPercentage = 0m,
+            BillDiscountAmount = 50m,
+            EWayBillNumber = "331009988999",
+            VehicleDetails = "TN-76-CD-9999",
+            Items = new List<CheckoutSaleItemRequest>
+            {
+                new()
+                {
+                    ProductVariantId = variant.Id,
+                    Quantity = 2m,
+                    UnitPrice = 500m,
+                    DiscountPercentage = 0m,
+                    DiscountAmount = 100m
+                }
+            }
+        }, _cashierId);
+
+        Assert.Equal("331009988999", updated.EWayBillNumber);
+        Assert.Equal("TN-76-CD-9999", updated.VehicleDetails);
+    }
 }

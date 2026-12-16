@@ -78,13 +78,14 @@ interface CartItem {
   quantity: number;
   unitPrice: number;
   increasePercentage: number;
+  discountMode: 'PCT' | 'AMT';
   discountPercentage: number;
   discountAmount: number;
   taxRatePercentage: number;
   lineTotal: number;
 }
 
-const DEFAULT_INCREASE_PERCENTAGE = 20;
+const DEFAULT_INCREASE_PERCENTAGE = 0;
 
 function getEffectiveUnitPrice(item: Pick<CartItem, 'unitPrice' | 'increasePercentage'>): number {
   const base = Math.max(0, Number(item.unitPrice) || 0);
@@ -92,19 +93,38 @@ function getEffectiveUnitPrice(item: Pick<CartItem, 'unitPrice' | 'increasePerce
   return Math.round(base * (1 + inc / 100) * 100) / 100;
 }
 
+function formatCartQty(qty: number): string {
+  const n = Number(qty || 0);
+  return Number.isInteger(n) ? String(n) : Number(n.toFixed(2)).toString();
+}
+
 function recalculateCartLine(
   item: CartItem,
-  overrides: Partial<Pick<CartItem, 'quantity' | 'unitPrice' | 'increasePercentage' | 'discountPercentage'>> = {}
+  overrides: Partial<
+    Pick<CartItem, 'quantity' | 'unitPrice' | 'increasePercentage' | 'discountMode' | 'discountPercentage' | 'discountAmount'>
+  > = {}
 ): CartItem {
-  const quantity = overrides.quantity ?? item.quantity;
-  const unitPrice = overrides.unitPrice ?? item.unitPrice;
+  const rawQty = overrides.quantity ?? item.quantity;
+  const quantity = Math.max(1, Math.round(Number.isFinite(rawQty) ? rawQty : 1));
+  const unitPrice = Math.max(0, overrides.unitPrice ?? item.unitPrice);
   const increasePercentage = overrides.increasePercentage ?? item.increasePercentage;
-  const discountPercentage = overrides.discountPercentage ?? item.discountPercentage;
+  const discountMode = overrides.discountMode ?? item.discountMode ?? 'PCT';
 
   const effectiveRate = getEffectiveUnitPrice({ unitPrice, increasePercentage });
   const grossLine = Math.round(quantity * effectiveRate * 100) / 100;
-  const discountAmount =
-    discountPercentage > 0 ? Math.round(grossLine * (discountPercentage / 100) * 100) / 100 : 0;
+
+  let discountPercentage = overrides.discountPercentage ?? item.discountPercentage;
+  let discountAmount = overrides.discountAmount ?? item.discountAmount;
+
+  if (discountMode === 'AMT') {
+    discountAmount = Math.round(Math.max(0, Math.min(grossLine, discountAmount || 0)) * 100) / 100;
+    discountPercentage = grossLine > 0 ? Math.round((discountAmount / grossLine) * 10000) / 100 : 0;
+  } else {
+    discountPercentage = Math.max(0, Math.min(100, discountPercentage || 0));
+    discountAmount =
+      discountPercentage > 0 ? Math.round(grossLine * (discountPercentage / 100) * 100) / 100 : 0;
+  }
+
   const lineTotal = Math.round(Math.max(0, grossLine - discountAmount) * 100) / 100;
 
   return {
@@ -112,6 +132,7 @@ function recalculateCartLine(
     quantity,
     unitPrice,
     increasePercentage,
+    discountMode,
     discountPercentage,
     discountAmount,
     lineTotal,
@@ -158,8 +179,11 @@ export const PosBillingPage: React.FC = () => {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [documentType, setDocumentType] = useState<number>(1); // 1 = GstTaxInvoice, 2 = NonGstRetailBill
   const [defaultIncreasePct, setDefaultIncreasePct] = useState<number>(DEFAULT_INCREASE_PERCENTAGE);
+  const [billDiscountMode, setBillDiscountMode] = useState<'PCT' | 'AMT'>('PCT');
   const [billDiscountPercentage, setBillDiscountPercentage] = useState<number>(0);
   const [billDiscountAmount, setBillDiscountAmount] = useState<number>(0);
+  const [eWayBillNumber, setEWayBillNumber] = useState<string>('');
+  const [vehicleDetails, setVehicleDetails] = useState<string>('');
 
   // Customer & Add/Edit Customer Modal
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -392,6 +416,7 @@ export const PosBillingPage: React.FC = () => {
           quantity: 1,
           unitPrice: item.sellingPrice,
           increasePercentage: defaultIncreasePct,
+          discountMode: 'PCT',
           discountPercentage: 0,
           discountAmount: 0,
           taxRatePercentage: item.taxRatePercentage || 18,
@@ -406,13 +431,10 @@ export const PosBillingPage: React.FC = () => {
   };
 
   const updateQuantity = (index: number, newQty: number) => {
-    if (newQty <= 0) {
-      removeItem(index);
-      return;
-    }
+    const safeQty = Math.max(1, Math.round(Number.isFinite(newQty) ? newQty : 1));
     setCart((prev) => {
       const updated = [...prev];
-      updated[index] = recalculateCartLine(updated[index], { quantity: newQty });
+      updated[index] = recalculateCartLine(updated[index], { quantity: safeQty });
       return updated;
     });
   };
@@ -438,10 +460,30 @@ export const PosBillingPage: React.FC = () => {
     setCart((prev) => prev.map((item) => recalculateCartLine(item, { increasePercentage: incPct })));
   };
 
-  const updateDiscount = (index: number, discountPct: number) => {
+  const updateDiscount = (index: number, val: number) => {
     setCart((prev) => {
       const updated = [...prev];
-      updated[index] = recalculateCartLine(updated[index], { discountPercentage: Math.max(0, Math.min(100, discountPct)) });
+      const current = updated[index];
+      const safeVal = Number.isFinite(val) ? Math.max(0, val) : 0;
+      if (current.discountMode === 'AMT') {
+        updated[index] = recalculateCartLine(current, { discountAmount: safeVal });
+      } else {
+        updated[index] = recalculateCartLine(current, { discountPercentage: Math.min(100, safeVal) });
+      }
+      return updated;
+    });
+  };
+
+  const updateLineDiscountMode = (index: number, mode: 'PCT' | 'AMT') => {
+    setCart((prev) => {
+      const updated = [...prev];
+      const current = updated[index];
+      if (current.discountMode === mode) return prev;
+      updated[index] = recalculateCartLine(current, {
+        discountMode: mode,
+        discountPercentage: mode === 'PCT' ? current.discountPercentage : 0,
+        discountAmount: mode === 'AMT' ? current.discountAmount : 0,
+      });
       return updated;
     });
   };
@@ -452,18 +494,19 @@ export const PosBillingPage: React.FC = () => {
 
   // Memoized Cart Financial Calculations
   const { grossSubTotal, totalItemDiscounts, calculatedBillDiscount, estimatedTaxable, estimatedGst, grandTotal, roundOff } = useMemo(() => {
-    const gross = cart.reduce((sum, item) => sum + item.quantity * getEffectiveUnitPrice(item), 0);
-    const itemDisc = cart.reduce((sum, item) => sum + item.discountAmount, 0);
+    const gross = Math.round(cart.reduce((sum, item) => sum + item.quantity * getEffectiveUnitPrice(item), 0) * 100) / 100;
+    const itemDisc = Math.round(cart.reduce((sum, item) => sum + item.discountAmount, 0) * 100) / 100;
+    const afterItemDisc = Math.max(0, gross - itemDisc);
     const billDisc =
-      billDiscountAmount > 0
-        ? billDiscountAmount
+      billDiscountMode === 'AMT'
+        ? Math.round(Math.max(0, Math.min(afterItemDisc, billDiscountAmount || 0)) * 100) / 100
         : billDiscountPercentage > 0
-        ? Math.round((gross - itemDisc) * (billDiscountPercentage / 100))
+        ? Math.round(afterItemDisc * (Math.min(100, Math.max(0, billDiscountPercentage)) / 100) * 100) / 100
         : 0;
 
-    const net = gross - itemDisc - billDisc;
+    const net = Math.round(Math.max(0, gross - itemDisc - billDisc) * 100) / 100;
     const total = Math.round(net);
-    const round = total - net;
+    const round = Math.round((total - net) * 100) / 100;
 
     // Tax-inclusive breakdown preview when GST Tax Invoice is active
     let taxableSum = 0;
@@ -494,7 +537,7 @@ export const PosBillingPage: React.FC = () => {
       grandTotal: total,
       roundOff: round
     };
-  }, [cart, billDiscountAmount, billDiscountPercentage, documentType]);
+  }, [cart, billDiscountMode, billDiscountAmount, billDiscountPercentage, documentType]);
 
   // Open Checkout
   const handleOpenPayment = () => {
@@ -555,8 +598,10 @@ export const PosBillingPage: React.FC = () => {
         customerBillingAddress: customerBillingAddress || null,
         customerDeliveryAddress: effectiveDeliveryAddress,
         customerVerificationStatusSnapshot: selectedCustomer?.verificationStatusLabel || null,
-        billDiscountPercentage,
-        billDiscountAmount: calculatedBillDiscount,
+        billDiscountPercentage: billDiscountMode === 'PCT' ? billDiscountPercentage : 0,
+        billDiscountAmount: billDiscountMode === 'AMT' ? calculatedBillDiscount : 0,
+        eWayBillNumber: eWayBillNumber.trim() || null,
+        vehicleDetails: vehicleDetails.trim() || null,
         primaryPaymentMethod: paymentMethod,
         paidAmount: paymentMethod === 4 ? 0 : (paymentMethod === 1 ? Number(cashTendered) : paymentMethod === 5 ? Number(splitCash) + Number(splitUpi) : grandTotal),
         isCreditLimitOverride,
@@ -566,8 +611,8 @@ export const PosBillingPage: React.FC = () => {
           quantity: i.quantity,
           unitPrice: getEffectiveUnitPrice(i),
           increasePercentage: i.increasePercentage,
-          discountPercentage: i.discountPercentage,
-          discountAmount: i.discountAmount,
+          discountPercentage: i.discountMode === 'PCT' ? i.discountPercentage : 0,
+          discountAmount: i.discountMode === 'AMT' ? i.discountAmount : 0,
         })),
         payments: paymentsList,
       };
@@ -585,8 +630,11 @@ export const PosBillingPage: React.FC = () => {
       setIsCreditLimitOverride(false);
       setCreditLimitOverrideReason('');
       setCart([]);
+      setBillDiscountMode('PCT');
       setBillDiscountPercentage(0);
       setBillDiscountAmount(0);
+      setEWayBillNumber('');
+      setVehicleDetails('');
       setCustomerName('Walk-in Customer');
       setCustomerLegalName('');
       setCustomerTradeName('');
@@ -647,26 +695,38 @@ export const PosBillingPage: React.FC = () => {
       setCustomerBillingAddress(billingAddr);
       setCustomerDeliveryAddress(sale.customerDeliveryAddress?.trim() ? sale.customerDeliveryAddress : billingAddr);
 
-      setBillDiscountPercentage(Number(sale.billDiscountPercentage) || 0);
-      setBillDiscountAmount(Number(sale.billDiscountAmount) || 0);
+      const existingBillDiscPct = Number(sale.billDiscountPercentage) || 0;
+      const existingBillDiscAmt = Number(sale.billDiscountAmount) || 0;
+      const isAmtBillDisc = existingBillDiscAmt > 0 && existingBillDiscPct === 0;
+      setBillDiscountMode(isAmtBillDisc ? 'AMT' : 'PCT');
+      setBillDiscountPercentage(existingBillDiscPct);
+      setBillDiscountAmount(isAmtBillDisc ? existingBillDiscAmt : 0);
+      setEWayBillNumber(sale.eWayBillNumber || '');
+      setVehicleDetails(sale.vehicleDetails || '');
 
-      const loadedItems: CartItem[] = (sale.items || []).map((i: any) => ({
-        variantId: i.productVariantId,
-        productId: '',
-        productName: i.productName,
-        variantName: i.variantName || '',
-        sku: i.sku || '',
-        barcode: i.barcode,
-        hsnCode: i.hsnCode,
-        unitName: i.unitName || 'pc',
-        quantity: Number(i.quantity) || 1,
-        unitPrice: Number(i.unitPrice) || 0,
-        increasePercentage: 0,
-        discountPercentage: Number(i.discountPercentage) || 0,
-        discountAmount: Number(i.discountAmount) || 0,
-        taxRatePercentage: Number(i.taxRatePercentage) || 0,
-        lineTotal: Number(i.lineTotal) || 0,
-      }));
+      const loadedItems: CartItem[] = (sale.items || []).map((i: any) => {
+        const pct = Number(i.discountPercentage) || 0;
+        const amt = Number(i.discountAmount) || 0;
+        const mode: 'PCT' | 'AMT' = amt > 0 && pct === 0 ? 'AMT' : 'PCT';
+        return {
+          variantId: i.productVariantId,
+          productId: '',
+          productName: i.productName,
+          variantName: i.variantName || '',
+          sku: i.sku || '',
+          barcode: i.barcode,
+          hsnCode: i.hsnCode,
+          unitName: i.unitName || 'pc',
+          quantity: Math.max(1, Math.round(Number(i.quantity) || 1)),
+          unitPrice: Number(i.unitPrice) || 0,
+          increasePercentage: 0,
+          discountMode: mode,
+          discountPercentage: pct,
+          discountAmount: amt,
+          taxRatePercentage: Number(i.taxRatePercentage) || 0,
+          lineTotal: Number(i.lineTotal) || 0,
+        };
+      });
       setCart(loadedItems);
 
       const primaryPm = Number(sale.primaryPaymentMethod) || 1;
@@ -695,8 +755,11 @@ export const PosBillingPage: React.FC = () => {
     setEditingSaleId(null);
     setEditingInvoiceNumber('');
     setCart([]);
+    setBillDiscountMode('PCT');
     setBillDiscountPercentage(0);
     setBillDiscountAmount(0);
+    setEWayBillNumber('');
+    setVehicleDetails('');
     handleResetToWalkIn();
   };
 
@@ -712,14 +775,19 @@ export const PosBillingPage: React.FC = () => {
         customerPhone,
         customerBillingAddress: customerBillingAddress || null,
         customerDeliveryAddress: customerDeliveryAddress || null,
+        eWayBillNumber: eWayBillNumber.trim() || null,
+        vehicleDetails: vehicleDetails.trim() || null,
         items: cart.map((i) => ({
           productVariantId: i.variantId,
           quantity: i.quantity,
           unitPrice: getEffectiveUnitPrice(i),
-          discountPercentage: i.discountPercentage,
+          discountPercentage: i.discountMode === 'PCT' ? i.discountPercentage : 0,
+          discountAmount: i.discountMode === 'AMT' ? i.discountAmount : 0,
         })),
       });
       setCart([]);
+      setEWayBillNumber('');
+      setVehicleDetails('');
       loadHeldSales();
     } catch (err: any) {
       alert(err.response?.data?.message || 'Failed to hold bill');
@@ -735,25 +803,32 @@ export const PosBillingPage: React.FC = () => {
       setCustomerPhone(saleData.customerPhone || '');
       setCustomerBillingAddress(saleData.customerBillingAddress || saleData.customerAddress || '');
       setCustomerDeliveryAddress(saleData.customerDeliveryAddress || '');
+      setEWayBillNumber(saleData.eWayBillNumber || '');
+      setVehicleDetails(saleData.vehicleDetails || '');
       setDocumentType(saleData.documentType);
 
-      const restoredCart: CartItem[] = saleData.items.map((i: any) => ({
-        variantId: i.productVariantId,
-        productId: '',
-        productName: i.productName,
-        variantName: i.variantName,
-        sku: i.sku,
-        barcode: i.barcode,
-        hsnCode: i.hsnCode,
-        unitName: i.unitName,
-        quantity: i.quantity,
-        unitPrice: i.unitPrice,
-        increasePercentage: 0,
-        discountPercentage: i.discountPercentage,
-        discountAmount: i.discountAmount,
-        taxRatePercentage: i.taxRatePercentage,
-        lineTotal: i.lineTotal,
-      }));
+      const restoredCart: CartItem[] = saleData.items.map((i: any) => {
+        const pct = Number(i.discountPercentage) || 0;
+        const amt = Number(i.discountAmount) || 0;
+        return {
+          variantId: i.productVariantId,
+          productId: '',
+          productName: i.productName,
+          variantName: i.variantName,
+          sku: i.sku,
+          barcode: i.barcode,
+          hsnCode: i.hsnCode,
+          unitName: i.unitName,
+          quantity: Math.max(1, Math.round(Number(i.quantity) || 1)),
+          unitPrice: i.unitPrice,
+          increasePercentage: 0,
+          discountMode: amt > 0 && pct === 0 ? 'AMT' : 'PCT',
+          discountPercentage: pct,
+          discountAmount: amt,
+          taxRatePercentage: i.taxRatePercentage,
+          lineTotal: i.lineTotal,
+        };
+      });
 
       setCart(restoredCart);
       await api.delete(`/sales/held/${held.id}`);
@@ -1287,6 +1362,35 @@ export const PosBillingPage: React.FC = () => {
                 )}
               </div>
             </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <label htmlFor="pos-eway-bill" className="text-[10px] font-bold uppercase text-slate-500 shrink-0 w-16">
+                  E-Way Bill
+                </label>
+                <input
+                  id="pos-eway-bill"
+                  type="text"
+                  value={eWayBillNumber}
+                  onChange={(e) => setEWayBillNumber(e.target.value)}
+                  placeholder="E-Way Bill No. (optional)"
+                  className="flex-1 min-w-0 px-2 py-1 bg-white border border-slate-200 rounded text-[11px] font-mono text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                />
+              </div>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <label htmlFor="pos-vehicle-details" className="text-[10px] font-bold uppercase text-slate-500 shrink-0 w-20">
+                  Vehicle Info
+                </label>
+                <input
+                  id="pos-vehicle-details"
+                  type="text"
+                  value={vehicleDetails}
+                  onChange={(e) => setVehicleDetails(e.target.value)}
+                  placeholder="Vehicle No / Transport details (optional)"
+                  className="flex-1 min-w-0 px-2 py-1 bg-white border border-slate-200 rounded text-[11px] text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
           </div>
 
           {/* Cart Table */}
@@ -1297,7 +1401,7 @@ export const PosBillingPage: React.FC = () => {
                   <th className="py-2.5 px-3">Item Description</th>
                   <th className="py-2.5 px-2 text-center w-28">Qty</th>
                   <th className="py-2.5 px-2 text-right w-24">Price (₹)</th>
-                  <th className="py-2.5 px-2 text-right w-20">Disc (%)</th>
+                  <th className="py-2.5 px-2 text-right w-32">Disc (% / ₹)</th>
                   {documentType === 1 && <th className="py-2.5 px-2 text-center w-14">GST</th>}
                   <th className="py-2.5 px-2 text-right w-20 text-indigo-700">Inc %</th>
                   <th className="py-2.5 px-3 text-right w-28">Total (₹)</th>
@@ -1327,21 +1431,31 @@ export const PosBillingPage: React.FC = () => {
                       <td className="py-2.5 px-2 text-center">
                         <div className="flex items-center justify-center space-x-1">
                           <button
+                            type="button"
+                            disabled={item.quantity <= 1}
                             onClick={() => updateQuantity(idx, item.quantity - 1)}
-                            className="p-1 bg-slate-100 hover:bg-slate-200 rounded text-slate-700"
+                            aria-label={`Decrease quantity for ${item.productName}`}
+                            className="p-1 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed rounded text-slate-700 cursor-pointer"
                           >
                             <Minus className="w-3 h-3" />
                           </button>
                           <input
                             type="number"
-                            step="0.01"
+                            min="1"
+                            step="1"
                             value={item.quantity}
-                            onChange={(e) => updateQuantity(idx, Number(e.target.value))}
+                            onChange={(e) => {
+                              const parsed = Number(e.target.value);
+                              updateQuantity(idx, Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : 1);
+                            }}
+                            aria-label={`Quantity for ${item.productName}`}
                             className="w-12 text-center font-bold text-slate-900 border border-slate-200 rounded py-0.5 text-xs"
                           />
                           <button
+                            type="button"
                             onClick={() => updateQuantity(idx, item.quantity + 1)}
-                            className="p-1 bg-slate-100 hover:bg-slate-200 rounded text-slate-700"
+                            aria-label={`Increase quantity for ${item.productName}`}
+                            className="p-1 bg-slate-100 hover:bg-slate-200 rounded text-slate-700 cursor-pointer"
                           >
                             <Plus className="w-3 h-3" />
                           </button>
@@ -1358,15 +1472,40 @@ export const PosBillingPage: React.FC = () => {
                         />
                       </td>
                       <td className="py-2.5 px-2 text-right">
-                        <input
-                          type="number"
-                          step="0.5"
-                          min="0"
-                          max="100"
-                          value={item.discountPercentage}
-                          onChange={(e) => updateDiscount(idx, Number(e.target.value))}
-                          className="w-16 text-right border border-slate-200 rounded py-0.5 px-1 text-xs"
-                        />
+                        <div className="flex items-center justify-end gap-1">
+                          <div className="inline-flex rounded border border-slate-200 bg-slate-100 p-0.5 text-[9px] font-bold shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => updateLineDiscountMode(idx, 'PCT')}
+                              className={`px-1 py-0.5 rounded cursor-pointer ${
+                                item.discountMode === 'PCT' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900'
+                              }`}
+                              title="Percentage discount (%)"
+                            >
+                              %
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => updateLineDiscountMode(idx, 'AMT')}
+                              className={`px-1 py-0.5 rounded cursor-pointer ${
+                                item.discountMode === 'AMT' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900'
+                              }`}
+                              title="Amount discount (₹)"
+                            >
+                              ₹
+                            </button>
+                          </div>
+                          <input
+                            type="number"
+                            step={item.discountMode === 'PCT' ? '0.5' : '1'}
+                            min="0"
+                            max={item.discountMode === 'PCT' ? 100 : undefined}
+                            value={item.discountMode === 'AMT' ? item.discountAmount : item.discountPercentage}
+                            onChange={(e) => updateDiscount(idx, Number(e.target.value))}
+                            aria-label={`Discount for ${item.productName}`}
+                            className="w-16 text-right border border-slate-200 rounded py-0.5 px-1 text-xs"
+                          />
+                        </div>
                       </td>
                       {documentType === 1 && (
                         <td className="py-2.5 px-2 text-center">
@@ -1386,7 +1525,7 @@ export const PosBillingPage: React.FC = () => {
                         />
                       </td>
                       <td className="py-2.5 px-3 text-right font-black text-slate-900">
-                        <div>₹{item.lineTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+                        <div>₹{item.lineTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                         {item.increasePercentage !== 0 && (
                           <div className="text-[9.5px] font-mono font-semibold text-indigo-600">
                             @ ₹{getEffectiveUnitPrice(item).toFixed(2)}
@@ -1411,7 +1550,7 @@ export const PosBillingPage: React.FC = () => {
           {/* Cart Bottom Bar */}
           <div className="bg-slate-50 border-t border-slate-200 px-4 py-2 flex items-center justify-between text-xs">
             <span className="text-slate-500 font-medium">
-              Items: {cart.length} | Total Units: {cart.reduce((s, i) => s + i.quantity, 0).toFixed(2)}
+              Items: {cart.length} | Total Units: {formatCartQty(cart.reduce((s, i) => s + i.quantity, 0))}
             </span>
             {cart.length > 0 && (
               <button
@@ -1440,7 +1579,7 @@ export const PosBillingPage: React.FC = () => {
               <div className="flex justify-between text-slate-600">
                 <span>Gross Subtotal</span>
                 <span className="font-semibold text-slate-800">
-                  ₹{grossSubTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  ₹{grossSubTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
 
@@ -1448,35 +1587,71 @@ export const PosBillingPage: React.FC = () => {
                 <div className="flex justify-between text-emerald-600">
                   <span>Item Discounts</span>
                   <span className="font-semibold">
-                    -₹{totalItemDiscounts.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    -₹{totalItemDiscounts.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
                 </div>
               )}
 
-              {/* Bill Level Discount */}
-              <div className="flex items-center justify-between text-slate-600">
+              {/* Bill Level Discount (% or ₹) */}
+              <div className="flex items-center justify-between text-slate-600 gap-2">
                 <span className="flex items-center space-x-1">
                   <Percent className="w-3 h-3 text-indigo-500" />
-                  <span>Bill Discount (%)</span>
+                  <span>Bill Discount</span>
                 </span>
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={billDiscountPercentage}
-                  onChange={(e) => {
-                    setBillDiscountPercentage(Number(e.target.value));
-                    setBillDiscountAmount(0);
-                  }}
-                  className="w-16 text-right border border-slate-300 rounded px-1 py-0.5 text-xs font-semibold"
-                />
+                <div className="flex items-center gap-1.5">
+                  <div className="inline-flex rounded border border-slate-200 bg-slate-100 p-0.5 text-[10px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBillDiscountMode('PCT');
+                        setBillDiscountAmount(0);
+                      }}
+                      className={`px-1.5 py-0.5 rounded cursor-pointer ${
+                        billDiscountMode === 'PCT' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      %
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBillDiscountMode('AMT');
+                        setBillDiscountPercentage(0);
+                      }}
+                      className={`px-1.5 py-0.5 rounded cursor-pointer ${
+                        billDiscountMode === 'AMT' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      ₹
+                    </button>
+                  </div>
+                  <input
+                    type="number"
+                    min="0"
+                    max={billDiscountMode === 'PCT' ? 100 : undefined}
+                    step={billDiscountMode === 'PCT' ? '0.5' : '1'}
+                    value={billDiscountMode === 'AMT' ? billDiscountAmount : billDiscountPercentage}
+                    onChange={(e) => {
+                      const val = Math.max(0, Number(e.target.value) || 0);
+                      if (billDiscountMode === 'AMT') {
+                        setBillDiscountAmount(val);
+                        setBillDiscountPercentage(0);
+                      } else {
+                        setBillDiscountPercentage(Math.min(100, val));
+                        setBillDiscountAmount(0);
+                      }
+                    }}
+                    aria-label="Bill discount value"
+                    className="w-20 text-right border border-slate-300 rounded px-1.5 py-0.5 text-xs font-semibold"
+                  />
+                </div>
               </div>
 
               {calculatedBillDiscount > 0 && (
                 <div className="flex justify-between text-emerald-600">
                   <span>Bill Discount Amount</span>
                   <span className="font-semibold">
-                    -₹{calculatedBillDiscount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    -₹{calculatedBillDiscount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
                 </div>
               )}
@@ -1486,13 +1661,13 @@ export const PosBillingPage: React.FC = () => {
                   <div className="flex justify-between">
                     <span>Taxable Value (Excl. GST)</span>
                     <span className="font-mono font-medium text-slate-700">
-                      ₹{estimatedTaxable.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      ₹{estimatedTaxable.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span>CGST + SGST (Included)</span>
                     <span className="font-mono font-medium text-slate-700">
-                      ₹{estimatedGst.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      ₹{estimatedGst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                   </div>
                 </div>

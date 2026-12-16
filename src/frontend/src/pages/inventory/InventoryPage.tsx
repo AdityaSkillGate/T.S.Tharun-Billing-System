@@ -213,8 +213,8 @@ export const InventoryPage: React.FC = () => {
   // Form states for Adjustment
   const [adjBranchId, setAdjBranchId] = useState<string>('');
   const [selectedVariantId, setSelectedVariantId] = useState<string>('');
-  const [adjType, setAdjType] = useState<number>(2); // 1 = Increase, 2 = Decrease
-  const [adjReason, setAdjReason] = useState<number>(2); // 1=Correction, 2=Damaged, 3=Expired, 4=Internal, 5=Other
+  const [adjType, setAdjType] = useState<number>(1); // 1 = Increase, 2 = Decrease
+  const [adjReason, setAdjReason] = useState<number>(7); // 7=New Stock, 1=Correction, 2=Damaged, 3=Expired, 4=Internal, 6=Other
   const [adjQty, setAdjQty] = useState<number>(1);
   const [adjCost, setAdjCost] = useState<number>(0);
   const [adjSellingPrice, setAdjSellingPrice] = useState<number>(0);
@@ -338,8 +338,8 @@ export const InventoryPage: React.FC = () => {
     setSelectedVariantId(variantId || '');
     setAdjProductSearch('');
     setAdjPickerOpen(!variantId);
-    setAdjType(2);
-    setAdjReason(2);
+    setAdjType(1);
+    setAdjReason(7);
     setAdjQty(1);
     setAdjCost(matched ? matched.purchasePrice : 0);
     setAdjSellingPrice(matched ? matched.sellingPrice : 0);
@@ -1592,8 +1592,8 @@ export const InventoryPage: React.FC = () => {
                     onChange={(e) => setAdjType(Number(e.target.value))}
                     className="w-full border border-slate-300 rounded-lg p-2"
                   >
-                    <option value={2}>Decrease (- Out)</option>
                     <option value={1}>Increase (+ In)</option>
+                    <option value={2}>Decrease (- Out)</option>
                   </select>
                 </div>
 
@@ -1604,9 +1604,10 @@ export const InventoryPage: React.FC = () => {
                     onChange={(e) => setAdjReason(Number(e.target.value))}
                     className="w-full border border-slate-300 rounded-lg p-2"
                   >
+                    <option value={7}>New Stock</option>
+                    <option value={1}>Stock Count Correction</option>
                     <option value={2}>Damaged Products</option>
                     <option value={3}>Expired Products</option>
-                    <option value={1}>Stock Count Correction</option>
                     <option value={4}>Internal Use</option>
                     <option value={5}>Other Reason</option>
                   </select>
@@ -1618,8 +1619,8 @@ export const InventoryPage: React.FC = () => {
                   <label className="block text-slate-700 font-semibold mb-1">Quantity *</label>
                   <QuantityStepper
                     value={adjQty}
-                    min={0.01}
-                    step={0.01}
+                    min={1}
+                    step={1}
                     size="md"
                     required
                     ariaLabel="Adjustment quantity"
@@ -1786,8 +1787,8 @@ export const InventoryPage: React.FC = () => {
                 <label className="block text-slate-700 font-semibold mb-1">Transfer Quantity *</label>
                 <QuantityStepper
                   value={transferQty}
-                  min={0.01}
-                  step={0.01}
+                  min={1}
+                  step={1}
                   size="md"
                   required
                   ariaLabel="Transfer quantity"
@@ -1858,7 +1859,7 @@ export const InventoryPage: React.FC = () => {
                 <QuantityStepper
                   value={countPhysicalQty}
                   min={0}
-                  step={0.01}
+                  step={1}
                   size="md"
                   required
                   ariaLabel="Physical verified quantity"

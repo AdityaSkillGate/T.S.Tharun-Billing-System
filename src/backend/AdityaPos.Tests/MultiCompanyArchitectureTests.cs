@@ -56,8 +56,8 @@ public class MultiCompanyArchitectureTests
             Assert.Equal("Tamil Nadu", tharun.State);
             Assert.Equal("t.s.tharunpaints@gmail.com", tharun.Email);
             Assert.Equal("97505 07565", tharun.Phone);
-            Assert.Equal("Sankarankovil", tharun.City);
-            Assert.Contains("Thiruvenkadam", tharun.AddressLine1);
+            Assert.Contains("Sankarankoil", tharun.City);
+            Assert.Contains("THIRUVENKADAM", tharun.AddressLine1, StringComparison.OrdinalIgnoreCase);
 
             // Company 2: UniTech Construction Chemicals (33EXLPS0720R1ZW)
             var unitech = companies.FirstOrDefault(c => c.GSTIN == "33EXLPS0720R1ZW");
@@ -67,7 +67,7 @@ public class MultiCompanyArchitectureTests
             Assert.Equal("33", unitech.StateCode);
             Assert.Equal("Tamil Nadu", unitech.State);
             Assert.Equal("unitechmdu2013@gmail.com", unitech.Email);
-            Assert.Equal("97505 07565", unitech.Phone);
+            Assert.Equal("9487857565", unitech.Phone);
             Assert.Contains("Madurai", unitech.City);
         }
     }
@@ -103,7 +103,7 @@ public class MultiCompanyArchitectureTests
             Assert.Equal(tharunCompany.Id, tstpSkl.CompanyId);
             Assert.True(tstpSkl.IsMainBranch);
             Assert.Equal("TSTP-SKL", tstpSkl.InvoicePrefix);
-            Assert.Contains("Sankarankovil", tstpSkl.City);
+            Assert.Contains("Sankarankoil", tstpSkl.City);
 
             var tstpVlg = branches.FirstOrDefault(b => b.BranchCode == "TSTP-VLG");
             Assert.NotNull(tstpVlg);
@@ -125,14 +125,14 @@ public class MultiCompanyArchitectureTests
             Assert.Equal(unitechCompany.Id, utTnv.CompanyId);
             Assert.False(utTnv.IsMainBranch);
             Assert.Equal("UT-TNV", utTnv.InvoicePrefix);
-            Assert.Contains("Tirunelveli", utTnv.City);
+            Assert.Contains("Tirunelveli", utTnv.City, StringComparison.OrdinalIgnoreCase);
 
             var utSkl = branches.FirstOrDefault(b => b.BranchCode == "UT-SKL");
             Assert.NotNull(utSkl);
             Assert.Equal(unitechCompany.Id, utSkl.CompanyId);
             Assert.False(utSkl.IsMainBranch);
             Assert.Equal("UT-SKL", utSkl.InvoicePrefix);
-            Assert.Contains("Sankarankovil", utSkl.City);
+            Assert.Contains("Sankrankovil", utSkl.City);
         }
     }
 

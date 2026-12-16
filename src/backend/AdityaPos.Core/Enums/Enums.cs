@@ -124,7 +124,8 @@ public enum StockAdjustmentReason
     Expired = 3,
     InternalUse = 4,
     ReturnToStock = 5,
-    Other = 6
+    Other = 6,
+    NewStock = 7
 }
 
 public enum StockAdjustmentType

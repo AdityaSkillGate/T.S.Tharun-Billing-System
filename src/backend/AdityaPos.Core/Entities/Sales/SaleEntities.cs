@@ -106,6 +106,12 @@ public class Sale : BaseEntity, ITenantScoped
     public PaymentMethodType PrimaryPaymentMethod { get; set; } = PaymentMethodType.Cash;
     public string? Notes { get; set; }
 
+    [System.ComponentModel.DataAnnotations.MaxLength(64)]
+    public string? EWayBillNumber { get; set; }
+
+    [System.ComponentModel.DataAnnotations.MaxLength(160)]
+    public string? VehicleDetails { get; set; }
+
     // Cancellation audit
     public DateTime? CancelledAt { get; set; }
     public Guid? CancelledByUserId { get; set; }

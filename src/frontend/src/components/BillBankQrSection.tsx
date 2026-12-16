@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import QRCode from 'qrcode';
 import { BrandKey } from './BrandLogo';
 import asianPaintsLogo from '../assets/partners/asian-paints.jpeg';
+import havellsLogo from '../assets/partners/Havells_Logo.svg.webp';
 import fosrocLogo from '../assets/partners/FOSROC.png';
 import mykLogo from '../assets/partners/MYK.jpeg';
 import ccpCeraChemLogo from '../assets/partners/CCP-cera-chem.jpeg';
@@ -18,8 +19,17 @@ export const BRAND_UPI_IDS: Record<BrandKey, string> = {
   UNITECH: 't.sermaraj2005-3@okicici',
 };
 
+export const BRAND_GPAY_NUMBERS: Record<BrandKey, string> = {
+  THARUN: '9750507565',
+  UNITECH: '9487857565',
+};
+
 export function getBrandUpiId(brand?: BrandKey): string {
   return brand === 'THARUN' ? BRAND_UPI_IDS.THARUN : BRAND_UPI_IDS.UNITECH;
+}
+
+export function getBrandGpayNumber(brand?: BrandKey): string {
+  return brand === 'THARUN' ? BRAND_GPAY_NUMBERS.THARUN : BRAND_GPAY_NUMBERS.UNITECH;
 }
 
 export const OFFICIAL_BANK_DETAILS = {
@@ -35,33 +45,37 @@ export const OFFICIAL_BANK_DETAILS = {
 interface PartnerLogoItem {
   name: string;
   src: string;
-  tharunOnly?: boolean;
-  unitechOnly?: boolean;
 }
 
-const PARTNER_LOGOS: PartnerLogoItem[] = [
-  { name: 'Asian Paints', src: asianPaintsLogo, tharunOnly: true },
+const THARUN_PARTNER_LOGOS: PartnerLogoItem[] = [
+  { name: 'Asian Paints', src: asianPaintsLogo },
+  { name: 'Havells', src: havellsLogo },
+  { name: 'KEI Wires & Cables', src: keiLogo },
+  { name: 'V-Guard', src: vGuardLogo },
+  { name: 'AV Light', src: avLightLogo },
+  { name: 'Polyhose', src: polyhoseLogo },
+  { name: 'Somany', src: somanyLogo },
+  { name: 'FOSROC', src: fosrocLogo },
+  { name: 'MYK Laticrete', src: mykLogo },
+  { name: 'CCP Cera-Chem', src: ccpCeraChemLogo },
+  { name: 'CRI', src: criLogo },
+];
+
+const UNITECH_PARTNER_LOGOS: PartnerLogoItem[] = [
   { name: 'FOSROC', src: fosrocLogo },
   { name: 'MYK Laticrete', src: mykLogo },
   { name: 'CCP Cera-Chem', src: ccpCeraChemLogo },
   { name: 'Somany', src: somanyLogo },
-  { name: 'GREE', src: greeLogo, unitechOnly: true },
-  { name: 'KEI Wires & Cables', src: keiLogo, tharunOnly: true },
-  { name: 'V-Guard', src: vGuardLogo, tharunOnly: true },
-  { name: 'AV Light', src: avLightLogo, tharunOnly: true },
-  { name: 'CRI', src: criLogo, tharunOnly: true },
+  { name: 'GREE', src: greeLogo },
   { name: 'Polyhose', src: polyhoseLogo },
 ];
 
 export const BillPartnersStrip: React.FC<{ brand: BrandKey }> = ({ brand }) => {
-  const logos = PARTNER_LOGOS.filter((item) => {
-    if (brand === 'UNITECH') return !item.tharunOnly;
-    return !item.unitechOnly;
-  });
+  const logos = brand === 'UNITECH' ? UNITECH_PARTNER_LOGOS : THARUN_PARTNER_LOGOS;
 
   return (
     <div className="px-2 py-1 bg-white avoid-break shrink-0">
-      <div className="flex items-center justify-between gap-1.5">
+      <div className="flex items-center justify-between gap-1">
         {logos.map((partner) => (
           <div
             key={partner.name}
@@ -71,7 +85,9 @@ export const BillPartnersStrip: React.FC<{ brand: BrandKey }> = ({ brand }) => {
             <img
               src={partner.src}
               alt={partner.name}
-              className="max-h-[20px] max-w-[66px] w-auto object-contain"
+              className={`w-auto object-contain ${
+                logos.length > 8 ? 'max-h-[18px] max-w-[54px]' : 'max-h-[20px] max-w-[66px]'
+              }`}
             />
           </div>
         ))}
@@ -168,6 +184,7 @@ export const BillBankQrSection: React.FC<BillBankQrSectionProps> = ({
 }) => {
   const numericAmount = Math.max(0, Number(amount) || 0);
   const activeUpiId = getBrandUpiId(brand);
+  const activeGpayNo = getBrandGpayNumber(brand);
   const upiUri = useMemo(
     () =>
       buildUpiPaymentUri({
@@ -208,6 +225,10 @@ export const BillBankQrSection: React.FC<BillBankQrSectionProps> = ({
             <tr>
               <td className="font-medium pr-2 py-[0.5px] whitespace-nowrap">UPI ID</td>
               <td className="font-mono font-bold py-[0.5px]">{activeUpiId}</td>
+            </tr>
+            <tr>
+              <td className="font-medium pr-2 py-[0.5px] whitespace-nowrap">G-Pay No</td>
+              <td className="font-mono font-bold py-[0.5px]">{activeGpayNo}</td>
             </tr>
           </tbody>
         </table>

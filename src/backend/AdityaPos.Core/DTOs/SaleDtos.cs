@@ -22,6 +22,8 @@ public class CheckoutSaleRequest
     public PaymentMethodType PrimaryPaymentMethod { get; set; } = PaymentMethodType.Cash;
     public decimal PaidAmount { get; set; } = 0.00m;
     public string? Notes { get; set; }
+    public string? EWayBillNumber { get; set; }
+    public string? VehicleDetails { get; set; }
     public DateTime? DueDate { get; set; }
     public bool IsCreditLimitOverride { get; set; } = false;
     public Guid? CreditLimitOverrideUserId { get; set; }
@@ -118,6 +120,8 @@ public class SaleDto
     public PaymentMethodType PrimaryPaymentMethod { get; set; }
     public string PrimaryPaymentMethodName { get; set; } = string.Empty;
     public string? Notes { get; set; }
+    public string? EWayBillNumber { get; set; }
+    public string? VehicleDetails { get; set; }
     public DateTime? CancelledAt { get; set; }
     public string? CancellationReason { get; set; }
 

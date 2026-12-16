@@ -426,7 +426,9 @@ using (var scope = app.Services.CreateScope())
             else
             {
                 await seeder.EnsureProductionUsersAsync();
-                logger.LogInformation("Database already initialized; synced production counter accounts.");
+                await seeder.SyncCompanyAndBranchProfilesAsync();
+                await RealProductCatalogSeeder.SyncMissingRealProductsAsync(context, logger);
+                logger.LogInformation("Database already initialized; synced production counter accounts & branch profiles.");
             }
         }
     }
