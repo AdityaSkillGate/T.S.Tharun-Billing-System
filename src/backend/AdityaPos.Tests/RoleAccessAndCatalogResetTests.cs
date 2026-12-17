@@ -47,8 +47,8 @@ public class RoleAccessAndCatalogResetTests
             var summary = await RealProductCatalogSeeder.PurgeSampleDataAndImportRealProductsAsync(
                 context, passwordHasher, NullLogger.Instance);
 
-            Assert.Equal(160, summary.VariantsCreated);
-            Assert.Equal(160 * 5, summary.ZeroBranchStocksCreated);
+            Assert.Equal(510, summary.VariantsCreated);
+            Assert.Equal(510 * 5, summary.ZeroBranchStocksCreated);
         }
 
         using (var verifyContext = CreateDbContext(tenantService, dbName))
@@ -60,12 +60,21 @@ public class RoleAccessAndCatalogResetTests
             Assert.Equal(0, await verifyContext.PurchaseReceipts.IgnoreQueryFilters().CountAsync());
             Assert.Equal(0, await verifyContext.StockTransactions.IgnoreQueryFilters().CountAsync());
 
-            var variants = await verifyContext.ProductVariants.IgnoreQueryFilters().ToListAsync();
-            Assert.Equal(160, variants.Count);
-            Assert.Equal(160, variants.Select(v => v.SKU).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            var variants = await verifyContext.ProductVariants.IgnoreQueryFilters()
+                .Include(v => v.TaxRate)
+                .Include(v => v.Unit)
+                .ToListAsync();
+            Assert.Equal(510, variants.Count);
+            Assert.Equal(510, variants.Select(v => v.SKU).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+
+            var meterBoard = variants.First(v => v.SKU == "SPK-MBOARD-15X12");
+            Assert.Equal(5m, meterBoard.TaxRate!.RatePercentage);
+
+            var keiCoil = variants.First(v => v.SKU == "KEI-10-90M-BK");
+            Assert.Equal("COL", keiCoil.Unit!.Code);
 
             var stocks = await verifyContext.BranchStocks.IgnoreQueryFilters().ToListAsync();
-            Assert.Equal(160 * 5, stocks.Count);
+            Assert.Equal(510 * 5, stocks.Count);
             Assert.All(stocks, bs => Assert.Equal(0m, bs.CurrentStock));
 
             // Check 5 single-branch counter users + passwords
@@ -274,9 +283,9 @@ public class RoleAccessAndCatalogResetTests
             var syncResult = await RealProductCatalogSeeder.SyncMissingRealProductsAsync(
                 syncContext, NullLogger.Instance);
 
-            Assert.Equal(19, syncResult.VariantsCreated);
-            Assert.Equal(19 * 5, syncResult.ZeroStocksCreated);
-            Assert.Equal(160, await syncContext.ProductVariants.IgnoreQueryFilters().CountAsync(v => !v.IsDeleted));
+            Assert.Equal(67, syncResult.VariantsCreated);
+            Assert.Equal(67 * 5, syncResult.ZeroStocksCreated);
+            Assert.Equal(510, await syncContext.ProductVariants.IgnoreQueryFilters().CountAsync(v => !v.IsDeleted));
 
             var preservedStock = await syncContext.BranchStocks.IgnoreQueryFilters()
                 .FirstAsync(bs => bs.ProductVariant != null && bs.ProductVariant.SKU == "10ADCC315PW-20K");

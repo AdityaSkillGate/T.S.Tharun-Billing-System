@@ -209,6 +209,388 @@ public static class RealProductCatalogSeeder
         new("Asian Paints", "Paint Colorants & Tinters", "AP Water Tint Colorant", "Bright Orange Yellow - 1 Ltr", "67926903210", "321390", "CAN", 18m, 551.00m),
         new("Asian Paints", "Paint Colorants & Tinters", "AP Water Tint Colorant", "WT Black - 1 Ltr", "67926904210", "321390", "CAN", 18m, 411.00m),
         new("Asian Paints", "Paint Colorants & Tinters", "AP Water Tint Colorant", "Bright Yellow - 1 Ltr", "67926905210", "321390", "CAN", 18m, 572.00m),
+
+        // Asian Paints & Cera-Chem (Remaining items from 17-Dec Supplier-Order(Purchase) bills)
+        new("Asian Paints", "Enamels & Wood Finishes", "AP Epoxy 1K SKPS", "Grey - 1 Ltr", "1C260607210", "320820", "CAN", 18m, 263.00m),
+        new("Asian Paints", "Primers & Undercoats", "AP TruCare Yellow Metal Primer", "Yellow - 1 Ltr", "10870339210", "320820", "CAN", 18m, 230.00m),
+        new("Asian Paints", "Exterior Emulsions", "AP Ace Exterior Emulsion", "AC17G - 900 Ml", "00519605192", "320910", "CAN", 18m, 208.00m),
+        new("Asian Paints", "Primers & Undercoats", "AP Decoprime Primer WT", "Pure White - 20 Ltr", "03602050320", "320910", "PIL", 18m, 2774.00m),
+        new("Asian Paints", "Interior Emulsions", "AP Tractor Emulsion Shyne", "White - 20 Ltr", "00460908320", "320910", "PIL", 18m, 3551.00m),
+        new("Asian Paints", "Exterior Emulsions", "AP Apex Floor Guard", "FG1C - 950 Ml", "5443OC12211", "320910", "CAN", 18m, 357.00m),
+        new("Asian Paints", "Exterior Emulsions", "AP Apex Floor Guard", "FG1C - 3.8 Ltr", "5443OC12239", "320910", "CAN", 18m, 1404.00m),
+        new("Asian Paints", "Paint Tools & Samples", "Textured Jacquard in Stucco-300", "Standard", "ROTX300STUCCO169", "630419", "PCS", 18m, 1360.00m),
+        new("Asian Paints", "Waterproofing", "AP Damp Sheath Interior Classic White", "10 Ltr", "55030959310", "320910", "PIL", 18m, 1665.00m),
+
+        new("Cera-Chem", "Waterproofing", "CERA PROOF IWP LIQUID", "1 Kg", "CER-PROOFIWP-1K", "38244090", "PCS", 18m, 105.00m),
+        new("Cera-Chem", "Waterproofing", "CERA PROOF IWP LIQUID", "5 Kg", "CER-PROOFIWP-5K", "38244090", "PCS", 18m, 378.00m),
+        new("Cera-Chem", "Construction Chemicals", "CERA SPACERS (100 NOS)", "2 mm", "CER-SPACER-2MM", "39259090", "PAC", 18m, 46.50m),
+        new("Cera-Chem", "Construction Chemicals", "CERA SPACERS (100 NOS)", "3 mm", "CER-SPACER-3MM", "39259090", "PAC", 18m, 46.50m),
+        new("Cera-Chem", "Waterproofing", "CERA BITOPLAST", "2 Kg", "CER-BITOPLAST-2K", "27150090", "PCS", 18m, 246.50m),
+        new("Cera-Chem", "Waterproofing", "CERA BITOPLAST", "20 Kg", "CER-BITOPLAST-20K", "27150090", "PIL", 18m, 2387.00m),
+        new("Cera-Chem", "Waterproofing", "CERA PLUG", "1 Kg", "CER-PLUG-1K", "38244090", "PCS", 18m, 81.50m),
+
+        // GREE (Additional items from GREE - 01.pdf; existing 7 GREE SKUs deduplicated)
+        new("GREE", "Tapes & Abrasives", "GREE BOPP Tape 3\" X 40 Mtr", "Brown", "GRE-BOPP-BRN-3X40", "39199010", "ROL", 18m, 31.97m),
+        new("GREE", "Tapes & Abrasives", "14\" Cut Of Wheel Double Net", "Green", "GRE-CUTWHEEL-14GRN", "68042290", "PCS", 18m, 96.04m),
+        new("GREE", "Adhesives & Sealants", "Gree GP Silicone Sealants", "White", "GRE-GPSIL-WHT", "32149090", "PCS", 18m, 88.20m),
+        new("GREE", "Adhesives & Sealants", "Gree GP Silicone Sealants", "Black", "GRE-GPSIL-BLK", "32149090", "PCS", 18m, 88.20m),
+        new("GREE", "Adhesives & Sealants", "GREE PVC 1008 Solvent Cement", "50ml", "GRE-SOLV1008-50ML", "35061000", "CAN", 18m, 25.14m),
+        new("GREE", "Adhesives & Sealants", "GREE PVC 1008 Solvent Cement", "100ml", "GRE-SOLV1008-100ML", "35061000", "CAN", 18m, 38.17m),
+        new("GREE", "Adhesives & Sealants", "GREE PVC 1008 Solvent Cement", "200ml", "GRE-SOLV1008-200ML", "35061000", "CAN", 18m, 59.58m),
+        new("GREE", "Paints & Sprays", "GREE Spray Paint 40", "White 400ml", "GRE-SPRAY40-WHT", "32089090", "CAN", 18m, 88.20m),
+        new("GREE", "Paints & Sprays", "GREE Spray Paint 131", "Suzuki Red 400ml", "GRE-SPRAY131-SRED", "32089090", "CAN", 18m, 88.20m),
+        new("GREE", "Paints & Sprays", "GREE Spray Paint 36", "Silver 400ml", "GRE-SPRAY36-SLV", "32089090", "CAN", 18m, 88.20m),
+        new("GREE", "Paints & Sprays", "GREE Spray Paint 35", "Gold 400ml", "GRE-SPRAY35-GLD", "32089090", "CAN", 18m, 117.60m),
+        new("GREE", "Paints & Sprays", "GREE Spray Paint 1005", "F.Yellow 400ml", "GRE-SPRAY1005-FYLW", "32089090", "CAN", 18m, 117.60m),
+        new("GREE", "Plumbing Tapes & Sealants", "GREE PTFE Teflon Tape", "12mm x 10Mtr Yellow", "GRE-PTFE-12X10-YLW", "39209949", "ROL", 18m, 8.33m),
+        new("GREE", "Plumbing Tapes & Sealants", "GREE PTFE Teflon Tape", "19mm x 10Mtr White", "GRE-PTFE-19X10-WHT", "39209949", "ROL", 18m, 13.23m),
+
+        // Spark Electricals / Miller / GEM / REO / Hi-Fi / Orbit (ELECTRICAL 16, 17, 22 & PS4 TRADERS -06)
+        new("Spark Electricals", "Electrical Conduits & Fittings", "PVC Conduit Bend", "1 Inch", "SPK-CONDUIT-BEND-1", "39174000", "PCS", 18m, 6.90m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "PVC Conduit Bend", "3/4 Inch", "SPK-CONDUIT-BEND-34", "39174000", "PCS", 18m, 5.20m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "HMS PVC Conduit Pipe FNLX", "1 Inch", "SPK-PIPE-HMS-1", "39172390", "PCS", 18m, 86.44m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "HMS PVC Conduit Pipe FNLX", "3/4 Inch", "SPK-PIPE-HMS-34", "39172390", "PCS", 18m, 57.63m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "PVC Conduit Pipe 1.5mm FNLX", "1 Inch", "SPK-PIPE-15MM-1", "39174000", "PCS", 18m, 62.71m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "PVC Conduit Pipe 1.5mm FNLX", "3/4 Inch", "SPK-PIPE-15MM-34", "39174000", "PCS", 18m, 40.68m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "PVC Junction Box", "1 Inch", "SPK-JUNBOX-PVC-1", "39174000", "PCS", 18m, 13.22m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "PVC Junction Box", "3/4 Inch", "SPK-JUNBOX-PVC-34", "39174000", "PCS", 18m, 11.50m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "PVC Depth Box", "1 Inch", "SPK-DEPTHBOX-1", "39174000", "PCS", 18m, 16.10m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "PVC Depth Box", "3/4 Inch", "SPK-DEPTHBOX-34", "39174000", "PCS", 18m, 15.52m),
+        new("Spark Electricals", "LED Lights & Luminaires", "Spot Light Box", "Standard", "SPK-SPOTBOX", "94051090", "PCS", 18m, 27.00m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "Fan Metal Box Heavy", "Standard", "SPK-FANBOX-HVY", "85381090", "PCS", 18m, 104.00m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "Ceiling Fan Hook", "Standard", "SPK-FANHOOK", "59100090", "PCS", 18m, 49.53m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "PVC Conduit Elbow", "1 Inch", "SPK-ELBOW-PVC-1", "39174000", "PCS", 18m, 3.00m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "PVC Conduit Elbow", "3/4 Inch", "SPK-ELBOW-PVC-34", "39174000", "PCS", 18m, 2.20m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "PVC Conduit Tee", "1 Inch", "SPK-TEE-PVC-1", "39174000", "PCS", 18m, 4.80m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "PVC Conduit Tee", "3/4 Inch", "SPK-TEE-PVC-34", "39174000", "PCS", 18m, 4.20m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "Conduit Saddle Clamp", "3/4 Inch", "SPK-CLAMP-34", "84249000", "PCS", 18m, 1.86m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "Conduit Saddle Clamp", "1 Inch", "SPK-CLAMP-1", "84249000", "PCS", 18m, 2.35m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "Wall Cutter Blade", "5 Inch", "SPK-WALLCUTTER-5", "82023900", "PCS", 18m, 118.00m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "Hacksaw Blade", "1 Inch", "SPK-HACKBLADE-1", "82029990", "PCS", 18m, 9.75m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "Hacksaw Blade", "1/2 Inch", "SPK-HACKBLADE-12", "82029990", "PCS", 18m, 7.63m),
+        new("Miller", "Switches & Modular Accessories", "Miller Dummy Sheet", "4M", "MIL-DUMMY-4M", "85389000", "PCS", 18m, 32.00m),
+        new("Miller", "Switches & Modular Accessories", "Miller Dummy Sheet", "12M", "MIL-DUMMY-12M", "85389000", "PCS", 18m, 54.50m),
+        new("Miller", "Switches & Modular Accessories", "Miller Dummy Sheet", "6M (8x4)", "MIL-DUMMY-6M", "85389000", "PCS", 18m, 39.85m),
+        new("Miller", "Switches & Modular Accessories", "Miller Dummy Sheet", "8M", "MIL-DUMMY-8M", "85389000", "PCS", 18m, 48.65m),
+        new("Miller", "Switches & Modular Accessories", "Miller Dummy Sheet", "1/2M", "MIL-DUMMY-1_2M", "85389000", "PCS", 18m, 20.20m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "PVC Cable Reel", "2 Way", "SPK-REEL-2WAY", "39239090", "PCS", 18m, 3.45m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "PVC Cable Reel", "4 Way", "SPK-REEL-4WAY", "39239090", "PCS", 18m, 6.32m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "Forcelink Reel", "1 Inch", "SPK-REEL-FORCELINK-1", "39239090", "PCS", 18m, 3.33m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "PVC Conduit Coupling", "1 Inch", "SPK-COUPLING-PVC-1", "39174000", "PCS", 18m, 4.20m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "PVC Conduit Coupling", "3/4 Inch", "SPK-COUPLING-PVC-34", "39174000", "PCS", 18m, 3.00m),
+        new("GEM", "MCBs & Distribution Boards", "GEM Single Phase Meter Box", "261132 OG1", "261132OG1", "85371000", "PCS", 18m, 1540.50m),
+        new("Spark Electricals", "MCBs & Distribution Boards", "Electrical Meter Board", "15 x 12 Inch", "SPK-MBOARD-15X12", "44219950", "PCS", 5m, 125.00m),
+        new("GEM", "Switches & Modular Accessories", "GEM 32A Fuse Carrier", "32A", "414032", "85365090", "PCS", 18m, 148.30m),
+        new("V-Guard", "Wires & Cables", "V-Guard 7/20 CTS Wire 4 Sqmm", "Loose (Per Mtr)", "VG-CTS-720-MTR", "85446090", "MTR", 18m, 73.73m),
+        new("Spark Electricals", "Wires & Cables", "GI Binding Wire 7/20", "Per Kg", "SPK-GIWIRE-720", "85446090", "KGS", 18m, 169.51m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "Porcelain Egg Insulator Reel", "Standard", "SPK-EGG-INSULATOR", "85462050", "PCS", 18m, 5.93m),
+        new("Miller", "MCBs & Distribution Boards", "Miller Metal Enclosure", "2 Way", "MIL-ENCL-2WAY", "85362090", "PCS", 18m, 135.60m),
+        new("REO", "MCBs & Distribution Boards", "REO 40A DP Isolator", "40A DP", "REO-ISOLATOR-40A-DP", "85362030", "PCS", 18m, 360.16m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "Electrical T-Bolt", "Standard", "SPK-TBOLT", "73181500", "PCS", 18m, 12.71m),
+        new("Miller", "Switches & Modular Accessories", "Miller Surface Box", "6M", "MIL-SURFBOX-6M", "85389000", "PCS", 18m, 63.56m),
+        new("Hi-Fi", "Switches & Modular Accessories", "Hi-Fi 20A Switch with Indicator", "3053", "HIFI-3053-20A", "85361010", "PCS", 18m, 53.01m),
+        new("Hi-Fi", "Switches & Modular Accessories", "Hi-Fi 16A E-Class Socket", "30020", "HIFI-30020-16A", "85366910", "PCS", 18m, 75.00m),
+        new("Orbit", "Switches & Modular Accessories", "Orbit Angle/Batten Fancy Holder", "Standard", "ORB-HOLDER-FANCY", "85361010", "PCS", 18m, 29.66m),
+        new("Spark Electricals", "Electrical Conduits & Fittings", "GI Service Pipe", "3/4 Inch", "SPK-GIPIPE-34", "73079210", "PCS", 18m, 677.96m),
+
+        // GM Modular Fans (PS4 TRADER -01)
+        new("GM Modular", "Electrical Fans & Bells", "GM Volt Ultra Ceiling Fan 1200mm", "Matt Brown", "GM-FAN-VOLTULT-1200BR", "84145120", "PCS", 18m, 1483.13m),
+        new("GM Modular", "Electrical Fans & Bells", "GM Comet Ceiling Fan 48\"", "Matt Brown", "GM-FAN-COMET-48BRN", "84145120", "PCS", 18m, 1398.38m),
+        new("GM Modular", "Electrical Fans & Bells", "GM Dyno Pro Pedestal Fan 16\"", "White", "GM-FAN-PL16-DYNOPRO-WH", "84145190", "PCS", 18m, 2712.00m),
+        new("GM Modular", "Electrical Fans & Bells", "GM Nora Wall Fan 400mm", "White/SEB", "GM-FAN-NORA400-WH", "84145190", "PCS", 18m, 2357.75m),
+        new("GM Modular", "Electrical Fans & Bells", "GM Dyno Pro Table Fan 400mm", "White", "GM-FAN-TBL400-DYNOPRO-WH", "84145190", "PCS", 18m, 2313.68m),
+        new("GM Modular", "Electrical Fans & Bells", "GM Rapido Ventilating Fan 225mm", "Grey", "EFS851309DMNGY", "84145190", "PCS", 18m, 1144.12m),
+        new("GM Modular", "Electrical Fans & Bells", "GM Rapido Ventilating Fan 300mm", "Standard", "GM-VENT-RAPIDO-300", "84145190", "PCS", 18m, 1347.53m),
+        new("GM Modular", "Electrical Fans & Bells", "GM Trigo Axial Exhaust Fan 150mm", "White", "AFS750106DMNWH", "84145190", "PCS", 18m, 748.34m),
+        new("GM Modular", "Electrical Fans & Bells", "GM Volt Ceiling Fan 900mm", "Brown", "GM-FAN-VOLT-900BRN", "84145120", "PCS", 18m, 1517.02m),
+        new("GM Modular", "Electrical Fans & Bells", "GM Opus Prime 48\" BLDC Ceiling Fan", "Golden Dun", "GM-FAN-OPUS48-BLDC-GLD", "84145120", "PCS", 18m, 3614.59m),
+
+        // AV Switches, Regulators, Frames, Holders, Plug Tops, Surface Boxes & MCBs (PS4 01..03, 14 & ELECTRICAL 21)
+        new("AV Light", "Switches & Modular Accessories", "AV Aqua 6A 1-Way Switch", "A101 White", "A101WH", "85365020", "PCS", 18m, 13.56m),
+        new("AV Light", "Switches & Modular Accessories", "AV Aqua 6A 2-Way Switch", "A102 White", "A102WH", "85365020", "PCS", 18m, 39.83m),
+        new("AV Light", "Switches & Modular Accessories", "AV Aqua 6A 3-Pin Socket", "A133A", "A133A", "85365020", "PCS", 18m, 28.82m),
+        new("AV Light", "Switches & Modular Accessories", "AV Aqua 6A 1M Bell Push", "A103", "A103", "85365020", "PCS", 18m, 42.38m),
+        new("AV Light", "Switches & Modular Accessories", "AV Aqua 16A 1-Way Switch w/ Indicator", "A108", "A108", "85365020", "PCS", 18m, 56.78m),
+        new("AV Light", "Switches & Modular Accessories", "AV Aqua 16A 2-in-1 Socket", "A136", "A136", "85366910", "PCS", 18m, 78.82m),
+        new("AV Light", "Switches & Modular Accessories", "AV Aqua 1M Mini Fan Regulator", "A141A", "A141A", "84149030", "PCS", 18m, 161.87m),
+        new("AV Light", "Switches & Modular Accessories", "AV Aqua 2M Fan Regulator", "A142A", "A142A", "84149030", "PCS", 18m, 183.06m),
+        new("AV Light", "Switches & Modular Accessories", "AV Aqua 6A Indicator", "A155", "A155", "85318000", "PCS", 18m, 30.51m),
+        new("AV Light", "Switches & Modular Accessories", "AV Aqua Dummy Blank Plate", "A154 White", "A154WH", "85381090", "PCS", 18m, 7.63m),
+        new("AV Light", "Switches & Modular Accessories", "AV S-Wood White Modular Frame", "2M (4x4)", "A262WH", "85381090", "PCS", 18m, 48.31m),
+        new("AV Light", "Switches & Modular Accessories", "AV S-Wood White Modular Frame", "3M (4x4)", "A263WH", "85381090", "PCS", 18m, 52.55m),
+        new("AV Light", "Switches & Modular Accessories", "AV S-Wood White Modular Frame", "4M (6x4)", "A264WH", "85381090", "PCS", 18m, 66.95m),
+        new("AV Light", "Switches & Modular Accessories", "AV S-Wood White Modular Frame", "6M (8x4)", "A265WH", "85381090", "PCS", 18m, 83.90m),
+        new("AV Light", "Switches & Modular Accessories", "AV S-Wood White Modular Frame", "8M (10x4)", "A266WH", "85381090", "PCS", 18m, 105.94m),
+        new("AV Light", "Switches & Modular Accessories", "AV S-Wood White Modular Frame", "10M (12x4)", "A267WH", "85381090", "PCS", 18m, 116.96m),
+        new("AV Light", "Switches & Modular Accessories", "AV S-Wood White Modular Frame", "12M C/P (15x4)", "A268WH", "85381090", "PCS", 18m, 155.09m),
+        new("AV Light", "Switches & Modular Accessories", "AV S-Wood White Modular Frame", "12M C/P (8x6)", "A269WH", "85381090", "PCS", 18m, 130.52m),
+        new("AV Light", "Switches & Modular Accessories", "AV S-Wood White Modular Frame", "16M (10x6)", "A270WH", "85381090", "PCS", 18m, 174.59m),
+        new("AV Light", "Switches & Modular Accessories", "AV Aqua Pilot Ceiling Rose", "A511 White", "A511WH", "85366110", "PCS", 18m, 24.58m),
+        new("AV Light", "Switches & Modular Accessories", "AV Aqua Skirt Pendant Holder", "A513 White", "A513WH", "85366110", "PCS", 18m, 22.04m),
+        new("AV Light", "Switches & Modular Accessories", "AV Aqua Angle Holder", "A503 White", "A503WH", "85366110", "PCS", 18m, 27.12m),
+        new("AV Light", "Switches & Modular Accessories", "AV Aqua Batten Holder", "A504 White", "A504WH", "85366110", "PCS", 18m, 27.12m),
+        new("AV Light", "Switches & Modular Accessories", "AV Aqua 6A 3-Pin Plug Top", "A515", "A515", "85366910", "PCS", 18m, 50.00m),
+        new("AV Light", "Switches & Modular Accessories", "AV Aqua 16A 3-Pin Plug Top", "A516", "A516", "85366910", "PCS", 18m, 79.67m),
+        new("AV Light", "Switches & Modular Accessories", "AV Aqua Surface Box", "2M", "A302WH", "85381090", "PCS", 18m, 39.83m),
+        new("AV Light", "Switches & Modular Accessories", "AV Aqua Surface Box", "3M", "A303WH", "85381090", "PCS", 18m, 45.77m),
+        new("AV Light", "Switches & Modular Accessories", "AV Aqua Surface Box", "4M", "A304WH", "85381090", "PCS", 18m, 54.24m),
+        new("AV Light", "Switches & Modular Accessories", "AV Aqua Surface Box", "6M", "A305WH", "85381090", "PCS", 18m, 69.50m),
+        new("AV Light", "Switches & Modular Accessories", "AV Aqua Surface Box", "8M Horizontal", "A306WHHZ", "85381090", "PCS", 18m, 85.60m),
+        new("AV Light", "Switches & Modular Accessories", "AV Aqua Surface Box", "9M", "A308WH", "85381090", "PCS", 18m, 97.46m),
+        new("AV Light", "Switches & Modular Accessories", "AV Aqua Surface Box", "12M", "A309WH", "85381090", "PCS", 18m, 157.64m),
+        new("AV Light", "MCBs & Distribution Boards", "AV Aqua SP Mini MCB", "10A (A159)", "A159-10A", "85362030", "PCS", 18m, 115.26m),
+        new("AV Light", "MCBs & Distribution Boards", "AV Aqua SP Mini MCB", "16A (A159)", "A159-16A", "85362030", "PCS", 18m, 115.26m),
+        new("AV Light", "MCBs & Distribution Boards", "AV Aqua SP Mini MCB", "20A (A159)", "A159-20A", "85365020", "PCS", 18m, 115.26m),
+        new("AV Light", "MCBs & Distribution Boards", "AV Aqua SP Mini MCB", "25A (A159)", "A159-25A", "85362030", "PCS", 18m, 115.26m),
+
+        // V-Guard Cables & Coils (ELECTRICAL 18 & PS4 TRADERS 03, 04, 15)
+        new("V-Guard", "Wires & Cables", "V-Guard 1.0 Sqmm C+ Wire", "Yellow - 90 Mtr Coil", "VG-10-90M-YL", "85446090", "COL", 18m, 1691.62m),
+        new("V-Guard", "Wires & Cables", "V-Guard 1.0 Sqmm C+ Wire", "Red - 90 Mtr Coil", "VG-10-90M-RD", "85446090", "COL", 18m, 1691.62m),
+        new("V-Guard", "Wires & Cables", "V-Guard 1.0 Sqmm C+ Wire", "Green - 90 Mtr Coil", "VG-10-90M-GN", "85446090", "COL", 18m, 1691.62m),
+        new("V-Guard", "Wires & Cables", "V-Guard 1.0 Sqmm C+ Wire", "Black - 90 Mtr Coil", "VG-10-90M-BK", "85446090", "COL", 18m, 1691.62m),
+        new("V-Guard", "Wires & Cables", "V-Guard 1.0 Sqmm C+ Wire", "Blue - 90 Mtr Coil", "VG-10-90M-BL", "85446090", "COL", 18m, 1691.62m),
+        new("V-Guard", "Wires & Cables", "V-Guard 1.5 Sqmm C+ Wire", "Red - 90 Mtr Coil", "VG-15-90M-RD", "85446090", "COL", 18m, 2434.87m),
+        new("V-Guard", "Wires & Cables", "V-Guard 1.5 Sqmm C+ Wire", "Yellow - 90 Mtr Coil", "VG-15-90M-YL", "85446090", "COL", 18m, 2434.87m),
+        new("V-Guard", "Wires & Cables", "V-Guard 1.5 Sqmm C+ Wire", "Black - 90 Mtr Coil", "VG-15-90M-BK", "85446090", "COL", 18m, 2434.87m),
+        new("V-Guard", "Wires & Cables", "V-Guard 1.5 Sqmm C+ Wire", "Green - 90 Mtr Coil", "VG-15-90M-GN", "85446090", "COL", 18m, 2434.87m),
+        new("V-Guard", "Wires & Cables", "V-Guard 1.5 Sqmm C+ Wire", "Grey - 90 Mtr Coil", "VG-15-90M-GY", "85446090", "COL", 18m, 2434.87m),
+        new("V-Guard", "Wires & Cables", "V-Guard 1.5 Sqmm C+ Wire", "Blue - 90 Mtr Coil", "VG-15-90M-BL", "85446090", "COL", 18m, 2434.87m),
+        new("V-Guard", "Wires & Cables", "V-Guard 2.5 Sqmm C+ Wire", "Black - 90 Mtr Coil", "VG-25-90M-BK", "85446090", "COL", 18m, 3999.35m),
+        new("V-Guard", "Wires & Cables", "V-Guard 2.5 Sqmm C+ Wire", "Blue - 90 Mtr Coil", "VG-25-90M-BL", "85446090", "COL", 18m, 3999.35m),
+        new("V-Guard", "Wires & Cables", "V-Guard 2.5 Sqmm C+ Wire", "Green - 90 Mtr Coil", "VG-25-90M-GN", "85446090", "COL", 18m, 3999.35m),
+        new("V-Guard", "Wires & Cables", "V-Guard 2.5 Sqmm C+ Wire", "Yellow - 90 Mtr Coil", "VG-25-90M-YL", "85446090", "COL", 18m, 3999.35m),
+        new("V-Guard", "Wires & Cables", "V-Guard 4.0 Sqmm C+ Wire", "Blue - 90 Mtr Coil", "VG-40-90M-BL", "85446090", "COL", 18m, 6117.26m),
+        new("V-Guard", "Wires & Cables", "V-Guard 4.0 Sqmm C+ Wire", "Red - 90 Mtr Coil", "VG-40-90M-RD", "85446090", "COL", 18m, 6117.26m),
+        new("V-Guard", "Wires & Cables", "V-Guard 4.0 Sqmm C+ Wire", "Green - 90 Mtr Coil", "VG-40-90M-GN", "85446090", "COL", 18m, 6117.26m),
+        new("V-Guard", "Wires & Cables", "V-Guard 4.0 Sqmm C+ Wire", "Black - 90 Mtr Coil", "VG-40-90M-BK", "85446090", "COL", 18m, 6117.26m),
+        new("V-Guard", "Wires & Cables", "V-Guard 3/20 2.5 Sqmm CTS Submersible Cable", "White - 90 Mtr Coil", "VG-320-25-90M", "85446090", "COL", 18m, 4729.05m),
+        new("V-Guard", "Wires & Cables", "V-Guard 3/20 2.5 Sqmm CTS Submersible Cable", "White - 450 Mtr Coil", "VG-320-25-450M", "85446090", "COL", 18m, 23645.25m),
+        new("V-Guard", "Wires & Cables", "V-Guard 7/20 4 Sqmm CTS Submersible Wire", "White - 450 Mtr Coil", "VG-720-40-450M", "85446090", "COL", 18m, 35086.50m),
+        new("V-Guard", "Wires & Cables", "V-Guard CAT6 Networking Cable", "Yellow - 305 Mtr Box", "VG-CAT6-305M-YL", "85442010", "COL", 18m, 10338.69m),
+
+        // KEI Wires & Cables (ELECTRICAL 19 = 90M Coils; PS4 TRADERS 12 & 13 = 45M Coils)
+        new("KEI", "Wires & Cables", "KEI 1.0 Sqmm Wire", "Black - 90 Mtr Coil", "KEI-10-90M-BK", "85446020", "COL", 18m, 1678.05m),
+        new("KEI", "Wires & Cables", "KEI 1.0 Sqmm Wire", "Blue - 90 Mtr Coil", "KEI-10-90M-BL", "85446020", "COL", 18m, 1678.05m),
+        new("KEI", "Wires & Cables", "KEI 1.0 Sqmm Wire", "Green - 90 Mtr Coil", "KEI-10-90M-GR", "85446020", "COL", 18m, 1678.05m),
+        new("KEI", "Wires & Cables", "KEI 1.0 Sqmm Wire", "Red - 90 Mtr Coil", "KEI-10-90M-RD", "85446020", "COL", 18m, 1678.05m),
+        new("KEI", "Wires & Cables", "KEI 1.0 Sqmm Wire", "Yellow - 90 Mtr Coil", "KEI-10-90M-YL", "85446020", "COL", 18m, 1678.05m),
+        new("KEI", "Wires & Cables", "KEI 1.5 Sqmm Wire", "Black - 90 Mtr Coil", "KEI-15-90M-BK", "85446020", "COL", 18m, 2522.16m),
+        new("KEI", "Wires & Cables", "KEI 1.5 Sqmm Wire", "Blue - 90 Mtr Coil", "KEI-15-90M-BL", "85446020", "COL", 18m, 2522.16m),
+        new("KEI", "Wires & Cables", "KEI 1.5 Sqmm Wire", "Green - 90 Mtr Coil", "KEI-15-90M-GR", "85446020", "COL", 18m, 2522.16m),
+        new("KEI", "Wires & Cables", "KEI 1.5 Sqmm Wire", "Red - 90 Mtr Coil", "KEI-15-90M-RD", "85446020", "COL", 18m, 2522.16m),
+        new("KEI", "Wires & Cables", "KEI 1.5 Sqmm Wire", "Yellow - 90 Mtr Coil", "KEI-15-90M-YL", "85446020", "COL", 18m, 2522.16m),
+        new("KEI", "Wires & Cables", "KEI 2.5 Sqmm Wire", "Black - 90 Mtr Coil", "KEI-25-90M-BK", "85446020", "COL", 18m, 4046.00m),
+        new("KEI", "Wires & Cables", "KEI 2.5 Sqmm Wire", "Blue - 90 Mtr Coil", "KEI-25-90M-BL", "85446020", "COL", 18m, 4046.00m),
+        new("KEI", "Wires & Cables", "KEI 2.5 Sqmm Wire", "Green - 90 Mtr Coil", "KEI-25-90M-GR", "85446020", "COL", 18m, 4046.00m),
+        new("KEI", "Wires & Cables", "KEI 2.5 Sqmm Wire", "Red - 90 Mtr Coil", "KEI-25-90M-RD", "85446020", "COL", 18m, 4046.00m),
+        new("KEI", "Wires & Cables", "KEI 2.5 Sqmm Wire", "Yellow - 90 Mtr Coil", "KEI-25-90M-YL", "85446020", "COL", 18m, 4046.00m),
+        new("KEI", "Wires & Cables", "KEI 4.0 Sqmm Wire", "Black - 90 Mtr Coil", "KEI-40-90M-BK", "85446020", "COL", 18m, 6100.31m),
+        new("KEI", "Wires & Cables", "KEI 4.0 Sqmm Wire", "Blue - 90 Mtr Coil", "KEI-40-90M-BL", "85446020", "COL", 18m, 6100.31m),
+        new("KEI", "Wires & Cables", "KEI 4.0 Sqmm Wire", "Red - 90 Mtr Coil", "KEI-40-90M-RD", "85446020", "COL", 18m, 6100.31m),
+        new("KEI", "Wires & Cables", "KEI 4.0 Sqmm Wire", "Yellow - 90 Mtr Coil", "KEI-40-90M-YL", "85446020", "COL", 18m, 6100.31m),
+        new("KEI", "Wires & Cables", "KEI 1.0 Sqmm Wire", "Blue - 45 Mtr Coil", "KEI-10-45M-BL", "85446020", "COL", 18m, 728.85m),
+        new("KEI", "Wires & Cables", "KEI 1.0 Sqmm Wire", "Black - 45 Mtr Coil", "KEI-10-45M-BK", "85446020", "COL", 18m, 728.85m),
+        new("KEI", "Wires & Cables", "KEI 1.0 Sqmm Wire", "Green - 45 Mtr Coil", "KEI-10-45M-GR", "85446020", "COL", 18m, 728.85m),
+        new("KEI", "Wires & Cables", "KEI 1.0 Sqmm Wire", "Red - 45 Mtr Coil", "KEI-10-45M-RD", "85446020", "COL", 18m, 728.85m),
+        new("KEI", "Wires & Cables", "KEI 1.0 Sqmm Wire", "Yellow - 45 Mtr Coil", "KEI-10-45M-YL", "85446020", "COL", 18m, 728.85m),
+        new("KEI", "Wires & Cables", "KEI 1.5 Sqmm Wire", "Green - 45 Mtr Coil", "KEI-15-45M-GR", "85446020", "COL", 18m, 1087.34m),
+        new("KEI", "Wires & Cables", "KEI 1.5 Sqmm Wire", "Blue - 45 Mtr Coil", "KEI-15-45M-BL", "85446020", "COL", 18m, 1087.34m),
+        new("KEI", "Wires & Cables", "KEI 1.5 Sqmm Wire", "Red - 45 Mtr Coil", "KEI-15-45M-RD", "85446020", "COL", 18m, 1087.34m),
+        new("KEI", "Wires & Cables", "KEI 1.5 Sqmm Wire", "Grey - 45 Mtr Coil", "KEI-15-45M-GY", "85446020", "COL", 18m, 1087.34m),
+        new("KEI", "Wires & Cables", "KEI 1.5 Sqmm Wire", "Black - 45 Mtr Coil", "KEI-15-45M-BK", "85446020", "COL", 18m, 1087.34m),
+        new("KEI", "Wires & Cables", "KEI 2.5 Sqmm Wire", "Yellow - 45 Mtr Coil", "KEI-25-45M-YL", "85446020", "COL", 18m, 1734.00m),
+        new("KEI", "Wires & Cables", "KEI 2.5 Sqmm Wire", "Blue - 45 Mtr Coil", "KEI-25-45M-BL", "85446020", "COL", 18m, 1734.00m),
+        new("KEI", "Wires & Cables", "KEI 2.5 Sqmm Wire", "Green - 45 Mtr Coil", "KEI-25-45M-GR", "85446020", "COL", 18m, 1734.00m),
+        new("KEI", "Wires & Cables", "KEI 4.0 Sqmm Wire", "Red - 45 Mtr Coil", "KEI-40-45M-RD", "85446020", "COL", 18m, 2576.40m),
+        new("KEI", "Wires & Cables", "KEI 4.0 Sqmm Wire", "Black - 45 Mtr Coil", "KEI-40-45M-BK", "85446020", "COL", 18m, 2576.40m),
+        new("KEI", "Wires & Cables", "KEI 6.0 Sqmm Wire", "Red - 45 Mtr Coil", "KEI-60-45M-RD", "85446020", "COL", 18m, 4582.43m),
+
+        // AV Lights, REO Fans/DBs, Lisha Calling Bells, OSRAM LEDs (PS4 TRADERS 07..10)
+        new("AV Light", "LED Lights & Luminaires", "AV Astro LED Batten", "22W Sleek White", "AV-ASTRO-22W-WH", "94054090", "PCS", 18m, 80.51m),
+        new("AV Light", "LED Lights & Luminaires", "AV Astro LED Batten", "36W White", "AV-ASTRO-36W-WH", "94054010", "PCS", 18m, 233.05m),
+        new("AV Light", "LED Lights & Luminaires", "AV 7W Vantage Spot Light", "Blue (L-063)", "L-063-BL", "94054090", "PCS", 18m, 63.56m),
+        new("AV Light", "LED Lights & Luminaires", "AV 7W Vantage Spot Light", "Green (L-063)", "L-063-GR", "94054090", "PCS", 18m, 63.56m),
+        new("AV Light", "LED Lights & Luminaires", "AV 7W Vantage Spot Light", "Pink (L-063)", "L-063-PK", "94054090", "PCS", 18m, 63.56m),
+        new("AV Light", "LED Lights & Luminaires", "AV 7W Vantage Spot Light", "White (L-063)", "L-063-WH", "94054090", "PCS", 18m, 63.56m),
+        new("AV Light", "LED Lights & Luminaires", "AV 7W Vantage Spot Light", "Warm White (L-063)", "L-063-WWH", "94054090", "PCS", 18m, 63.56m),
+        new("AV Light", "LED Lights & Luminaires", "AV Avatar LED Street Light", "24W White (L-058)", "L-058-24W", "94054090", "PCS", 18m, 428.81m),
+        new("AV Light", "LED Lights & Luminaires", "AV Avatar LED Street Light", "36W White (L-058)", "L-058-36W", "94054090", "PCS", 18m, 533.90m),
+        new("AV Light", "LED Lights & Luminaires", "AV Nova LED Street Light", "50W White (L-059)", "L-059-50W-WH", "94054090", "PCS", 18m, 576.27m),
+        new("AV Light", "LED Lights & Luminaires", "AV Aristo LED Flood Light", "30W White", "AV-ARISTO-30W-WH", "94054090", "PCS", 18m, 631.36m),
+        new("AV Light", "LED Lights & Luminaires", "AV Amaze Outdoor LED Light", "10W Warm White (L-051-10)", "L-051-10", "94054900", "PCS", 18m, 279.66m),
+        new("AV Light", "LED Lights & Luminaires", "AV Amaze Outdoor LED Light", "4W (L-051-2)", "L-051-2", "94054900", "PCS", 18m, 223.73m),
+        new("AV Light", "LED Lights & Luminaires", "AV A-Pro LED Flood Light", "50W White (L-046)", "L-046-50-WH", "94054900", "PCS", 18m, 669.49m),
+        new("AV Light", "LED Lights & Luminaires", "AV 0.5W LED Lamp", "Blue", "AV-05W-BL", "94054090", "PCS", 18m, 21.19m),
+        new("AV Light", "LED Lights & Luminaires", "AV 0.5W LED Lamp", "White", "AV-05W-WH", "94054090", "PCS", 18m, 21.19m),
+        new("AV Light", "LED Lights & Luminaires", "AV 0.5W LED Lamp", "Warm White", "AV-05W-WW", "94054900", "PCS", 18m, 21.19m),
+        new("AV Light", "LED Lights & Luminaires", "AV 0.5W LED Lamp", "Orange", "AV-05W-OR", "94054090", "PCS", 18m, 21.19m),
+        new("AV Light", "LED Lights & Luminaires", "AV 0.5W LED Lamp", "Pink", "AV-05W-PK", "94054090", "PCS", 18m, 21.19m),
+        new("AV Light", "LED Lights & Luminaires", "AV 0.5W LED Lamp", "Red", "AV-05W-RD", "94054090", "PCS", 18m, 21.19m),
+        new("AV Light", "LED Lights & Luminaires", "AV Avid LED Surface Light", "8W Round White (L-008)", "L-008-8W-RD-WH", "94054900", "PCS", 18m, 233.90m),
+        new("AV Light", "LED Lights & Luminaires", "AV Avid LED Surface Light", "8W Square White (L-008)", "L-008-8W-SQ-WH", "94054900", "PCS", 18m, 233.90m),
+        new("AV Light", "LED Lights & Luminaires", "AV Avid LED Surface Light", "15W Round White (L-008)", "L-008-15W-RD-WH", "94054900", "PCS", 18m, 326.27m),
+        new("AV Light", "LED Lights & Luminaires", "AV Avid LED Surface Light", "15W Square White (L-008)", "L-008-15W-SQ-WH", "94054900", "PCS", 18m, 326.27m),
+        new("AV Light", "LED Lights & Luminaires", "AV Avid LED Surface Light", "22W Round White (L-008)", "L-008-22W-RD-WH", "94054900", "PCS", 18m, 427.12m),
+        new("AV Light", "LED Lights & Luminaires", "AV Avid LED Surface Light", "22W Square White (L-008)", "L-008-22W-SQ-WH", "94054900", "PCS", 18m, 427.12m),
+        new("AV Light", "LED Lights & Luminaires", "AV Aero Bulkhead Light", "10W White", "AV-AERO-BH-10W", "94054090", "PCS", 18m, 101.70m),
+        new("AV Light", "LED Lights & Luminaires", "AV Aero Bulkhead Light", "20W White", "AV-AERO-BH-20W", "94054090", "PCS", 18m, 146.61m),
+        new("AV Light", "LED Lights & Luminaires", "AV 3W Mira J-Box Light", "Blue (L-061)", "L-061-BL", "94054090", "PCS", 18m, 48.31m),
+        new("AV Light", "LED Lights & Luminaires", "AV 3W Mira J-Box Light", "Green (L-061)", "L-061-GR", "94054090", "PCS", 18m, 48.31m),
+        new("AV Light", "LED Lights & Luminaires", "AV 3W Mira J-Box Light", "Pink (L-061)", "L-061-PK", "94054090", "PCS", 18m, 48.31m),
+        new("AV Light", "LED Lights & Luminaires", "AV 3W Mira J-Box Light", "Warm White (L-061)", "L-061-WWH", "94054090", "PCS", 18m, 48.31m),
+        new("AV Light", "LED Lights & Luminaires", "AV 3W Mira J-Box Light", "White (L-061)", "L-061-WH", "94054090", "PCS", 18m, 48.31m),
+        new("AV Light", "LED Lights & Luminaires", "AV Rope Light 2835-120", "Blue (Per Mtr)", "AV-ROPE-2835-BL", "94054090", "MTR", 18m, 37.29m),
+        new("AV Light", "LED Lights & Luminaires", "AV 35W LED Lamp", "White", "AV-35W-WH", "94054090", "PCS", 18m, 199.15m),
+        new("REO", "Electrical Fans & Bells", "REO Utsav 48\" Ceiling Fan", "Brown", "FRCUT1SBRN48", "84145120", "PCS", 18m, 1423.73m),
+        new("REO", "MCBs & Distribution Boards", "REO 40A 4-Way Phase/Sec Distribution Board", "40A 4-Way", "DRDSMHDOZ04040", "85371000", "PCS", 18m, 4491.53m),
+        new("REO", "MCBs & Distribution Boards", "REO 63A 6-Way Phase/Sec Horiz. Distribution Board", "63A 6-Way", "DRDSMHDOZ06063", "85371000", "PCS", 18m, 6635.60m),
+        new("REO", "MCBs & Distribution Boards", "REO 16-Way SPN Double Door DB", "16-Way", "DRDPSHODOW16", "85371000", "PCS", 18m, 1580.51m),
+        new("REO", "MCBs & Distribution Boards", "REO 12-Way SPN Double Door DB", "12-Way", "DRDPSHODOW12", "85371000", "PCS", 18m, 1199.15m),
+        new("REO", "MCBs & Distribution Boards", "REO 4-Way SPN DB", "4-Way", "DRDPSHODOW04", "85371000", "PCS", 18m, 711.86m),
+        new("Lisha", "Electrical Fans & Bells", "Lisha Calling Bell Ultimo", "2214", "LSH-2214", "85311090", "PCS", 18m, 170.34m),
+        new("Lisha", "Electrical Fans & Bells", "Lisha Calling Bell Mini Parrot", "2208", "LSH-2208", "85311090", "PCS", 18m, 151.69m),
+        new("OSRAM", "LED Lights & Luminaires", "OSRAM 9W LED Lamp", "Standard", "AC4752800GF", "85395000", "PCS", 18m, 31.36m),
+        new("OSRAM", "LED Lights & Luminaires", "OSRAM 12W LED Lamp", "Standard", "AC4896000GF", "85395000", "PCS", 18m, 67.80m),
+        new("OSRAM", "LED Lights & Luminaires", "OSRAM 15W LED Lamp", "Standard", "AC4896600GF", "94054090", "PCS", 18m, 88.98m),
+        new("OSRAM", "LED Lights & Luminaires", "OSRAM 23W LED Bulb", "Standard", "AC5454300GF", "85395000", "PCS", 18m, 156.78m),
+        new("OSRAM", "LED Lights & Luminaires", "OSRAM 50W LED Lamp", "Standard", "AC2385500GF", "85395000", "PCS", 18m, 368.64m),
+        new("OSRAM", "LED Lights & Luminaires", "OSRAM 9W LED Emergency Lamp", "Rechargeable", "AC2247600GF", "85395000", "PCS", 18m, 203.39m),
+        new("OSRAM", "LED Lights & Luminaires", "OSRAM 12W LED Emergency Lamp", "Rechargeable", "AC4022400GF", "85395000", "PCS", 18m, 224.58m),
+        new("OSRAM", "LED Lights & Luminaires", "OSRAM 15W LED Emergency Lamp", "Rechargeable", "AC6044700GF", "94054090", "PCS", 18m, 338.98m),
+
+        // PS4 Plumbing / Bathware & Fittings (ELECTRICAL 20 & PS4 TRADERS 11, 12; deduped SINK COUPLER AS 012)
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "Wall Mixer CO 013", "Standard", "CO013", "39172190", "PCS", 18m, 836.48m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "Water Tank Filter WT001", "1.25 Inch", "WT001-125", "39172190", "PCS", 18m, 725.46m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "Sink Coupler AS 012", "Standard", "AS012", "741820", "PCS", 18m, 112.72m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "Foot Valve -M (V009)", "1 Inch", "V009-1IN", "39172190", "PCS", 18m, 62.72m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "Foot Valve -M (V009)", "3/4 Inch", "V009-34IN", "39172390", "PCS", 18m, 59.33m),
+        new("PS4 Plumbing", "Plumbing Sanitary & Bathroom Fittings", "Rain Shower Ivory with Honey", "6 Inch (S004)", "S004-6IN", "39229000", "PCS", 18m, 414.45m),
+        new("PS4 Plumbing", "Plumbing Sanitary & Bathroom Fittings", "Rain Shower Ivory with Honey", "5 Inch (S004)", "S004-5IN", "39229000", "PCS", 18m, 621.00m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "Bib Tap Squaro SQ001", "Standard", "SQ001", "39172190", "PCS", 18m, 88.56m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "Bib Tap T Small", "Standard", "PS4-BIBTAP-TSML", "39172190", "PCS", 18m, 66.11m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "Bib Tap Economy E001", "White", "E001", "39172190", "PCS", 18m, 80.51m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "Bib Tap Long Body Economy E003", "Standard", "E003", "39172190", "PCS", 18m, 115.26m),
+        new("PS4 Plumbing", "Plumbing Sanitary & Bathroom Fittings", "Health Faucet Coral CO 015", "1.5 Mtr", "CO015-15M", "39172190", "PCS", 18m, 241.55m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "Pillar Tap Premium Economy E009", "Standard", "E009", "39172190", "PCS", 18m, 132.21m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "Angle Valve Economy E007", "Standard", "E007", "39172190", "PCS", 18m, 82.21m),
+        new("PS4 Plumbing", "Plumbing Sanitary & Bathroom Fittings", "New Shower 8\" Arm S001", "8 Inch", "S001-8IN", "39229000", "PCS", 18m, 128.82m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "Two Way Angle Valve Economy E006", "Standard", "E006", "39172190", "PCS", 18m, 199.16m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "Two Way Tap Economy E005", "Standard", "E005", "39172190", "PCS", 18m, 211.88m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "PVC Connection Tube WP005", "1.5 Ft", "WP005-15FT", "39172190", "PCS", 18m, 48.31m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "PVC Connection Tube WP005", "2 Ft", "WP005-2FT", "39172190", "PCS", 18m, 58.50m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "PVC Connection Tube WP005", "2.5 Ft", "WP005-25FT", "39172190", "PCS", 18m, 66.11m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "PVC Connection Tube WP005", "1 Mtr", "WP005-1MTR", "39172190", "PCS", 18m, 75.43m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "PVC Connection Tube WP005", "1.5 Mtr", "WP005-15MTR", "39172190", "PCS", 18m, 98.47m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "Collapsible Waste Pipe WP002", "Standard", "WP002", "39249010", "PCS", 18m, 52.55m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "Garden Tap Economy E004", "Standard", "E004", "39172190", "PCS", 18m, 98.35m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "Garden Hose WP009 (30 Mtr)", "1 Inch", "WP009-1IN", "39172190", "ROL", 18m, 1496.69m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "Garden Hose WP009 (30 Mtr)", "3/4 Inch", "WP009-34IN", "39172190", "ROL", 18m, 1071.24m),
+        new("PS4 Plumbing", "Plumbing Tapes & Sealants", "Teflon Tape AS013", "1/2 Inch x 10 Mtr", "AS013", "392091", "ROL", 18m, 11.02m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "RPVC Ball Valve", "0.75 Inch", "PS4-BALLVALVE-075", "39172190", "PCS", 18m, 56.80m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "RPVC Ball Valve", "1 Inch", "PS4-BALLVALVE-1", "39172190", "PCS", 18m, 78.00m),
+        new("PS4 Plumbing", "Plumbing Sanitary & Bathroom Fittings", "Seat Cover Normal Close FT003", "White / Ivory", "FT003", "39229000", "PCS", 18m, 328.83m),
+        new("PS4 Plumbing", "Plumbing Sanitary & Bathroom Fittings", "Economy Lever Flush Tank FT016", "Standard", "FT016", "39229000", "PCS", 18m, 609.35m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "Wall Sink Tap Premium C006", "Standard", "C006", "39172190", "PCS", 18m, 303.41m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "Washing Machine Drain Hose WP007", "1.5 Mtr", "WP007-15M", "39172190", "PCS", 18m, 59.51m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "Washing Machine Drain Hose WP007", "3 Mtr", "WP007-3M", "39172190", "PCS", 18m, 124.60m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "Washing Machine Inlet Hose WP006", "1.5 Mtr", "WP006-15M", "39172190", "PCS", 18m, 113.57m),
+        new("PS4 Plumbing", "Plumbing Taps, Valves & Fittings", "Washing Machine Tap C004", "Standard", "C004", "39172190", "PCS", 18m, 155.10m),
+
+        // Batch 5: Purchase-list (Asian Paints, Fosroc, GREE, MYK Laticrete, Somany — deduplicated)
+        new("Asian Paints", "Painting Tools & Brushes", "AP TruCare Paint Brush B600", "1 Pc", "1057YI93122", "960340", "PCS", 18m, 265.00m),
+        new("Asian Paints", "Painting Tools & Brushes", "AP TruCare Paint Brush KIT400", "1 Pc", "1057ZQ81122", "960340", "PCS", 18m, 65.00m),
+        new("Asian Paints", "Enamels & Wood Finishes", "AP Apcolite Gloss Enamel", "Golden Brown - 500 Ml", "00010413150", "320890", "CAN", 18m, 128.50m),
+        new("Asian Paints", "Exterior Emulsions", "AP Ace Exterior Emulsion", "AC2G - 10 Ltr", "00519608310", "320910", "PIL", 18m, 1781.00m),
+        new("Asian Paints", "Exterior Emulsions", "AP Ace Exterior Emulsion", "Ultimate White - 1 Ltr", "0051O678210", "320910", "CAN", 18m, 192.00m),
+        new("Asian Paints", "Exterior Emulsions", "AP Apex Ultima Exterior Emulsion", "HQ2ON - 900 Ml", "0068B134214", "320910", "CAN", 18m, 460.00m),
+        new("Asian Paints", "Primers & Undercoats", "AP TruCare Exterior Wall Primer", "White - 1 Ltr", "0065OA87210", "320910", "CAN", 18m, 175.00m),
+        new("Asian Paints", "Primers & Undercoats", "AP TruCare Exterior Wall Primer", "White - 20 Ltr", "0065OA87320", "320910", "PIL", 18m, 3191.00m),
+        new("Asian Paints", "Primers & Undercoats", "AP TruCare Yellow Metal Primer", "Yellow - 500 Ml", "10870339150", "320820", "CAN", 18m, 121.50m),
+        new("Asian Paints", "Enamels & Wood Finishes", "AP Apcorustshield", "Smoke Grey-G - 500 Ml", "56580616150", "320890", "CAN", 18m, 140.00m),
+        new("Asian Paints", "Enamels & Wood Finishes", "AP Apcorustshield", "Black - 500 Ml", "56580801150", "320890", "CAN", 18m, 138.50m),
+        new("Asian Paints", "Waterproofing", "AP SmartCare Damp Sheath Exterior", "White - 10 Ltr", "56260908310", "320910", "PIL", 18m, 1820.00m),
+        new("Asian Paints", "Waterproofing", "AP SmartCare Damp Sheath Exterior", "White - 20 Ltr", "56260908320", "320910", "PIL", 18m, 3538.00m),
+        new("Asian Paints", "Paint Tools & Abrasives", "AP TruCare Waterproof Sandpaper Latex", "80G (Pack)", "6718AN14122", "680520", "PAC", 18m, 1900.00m),
+        new("Asian Paints", "Paint Tools & Abrasives", "AP TruCare Waterproof Sandpaper Latex", "100G (Pack)", "6718AN15122", "680520", "PAC", 18m, 1850.00m),
+        new("Asian Paints", "Paint Tools & Abrasives", "AP TruCare Waterproof Sandpaper Latex", "120G (Pack)", "6718AN16122", "680520", "PAC", 18m, 1650.00m),
+        new("Asian Paints", "Paint Tools & Abrasives", "AP TruCare Waterproof Sandpaper Latex", "150G (Pack)", "6718AN17122", "680520", "PAC", 18m, 1550.00m),
+        new("Asian Paints", "Paint Tools & Abrasives", "AP TruCare Waterproof Sandpaper Latex", "180G (Pack)", "6718AN18122", "680520", "PAC", 18m, 1600.00m),
+        new("Asian Paints", "Paint Tools & Abrasives", "AP TruCare Waterproof Sandpaper Latex", "220G (Pack)", "6718AN19122", "680520", "PAC", 18m, 1600.00m),
+        new("Asian Paints", "Paint Tools & Abrasives", "AP TruCare Waterproof Sandpaper Latex", "320G (Pack)", "6718AN20122", "680520", "PAC", 18m, 1600.00m),
+        new("Asian Paints", "Paint Tools & Abrasives", "AP TruCare Waterproof Sandpaper Latex", "400G (Pack)", "6718AN21122", "680520", "PAC", 18m, 1600.00m),
+
+        new("Fosroc", "Construction Chemicals", "BRUSHBOND RFX GREY", "20.088kg", "FOS-BBRFX-GRY-20K", "38244010", "PAC", 18m, 1875.00m),
+        new("Fosroc", "Construction Chemicals", "BRUSHBOND ROOFGUARD PREMIUM", "20 L", "FOS-BBRG-PREM-20L", "32149090", "PAC", 18m, 5447.00m),
+        new("Fosroc", "Construction Chemicals", "CONBEXTRA GP2", "25kg", "FOS-CONBEXTRA-GP2-25K", "38245090", "PAC", 18m, 421.00m),
+        new("Fosroc", "Construction Chemicals", "CONPLAST SP430", "20L", "FOS-CONPLAST-SP430-20L", "38244090", "PAC", 18m, 2417.00m),
+
+        new("GREE", "Adhesives & Sealants", "GREE G-145 Caulking Gun", "Standard", "GRE-G145-CGUN", "82055990", "PCS", 18m, 96.04m),
+        new("GREE", "Tapes & Abrasives", "5\" Cut Of Wheel Double Net", "Black", "GRE-CUTWHEEL-5BLK", "68042290", "PCS", 18m, 13.72m),
+        new("GREE", "Tapes & Abrasives", "GREE PVC Insulation Tape", "25m Black", "GRE-PVCTAPE-25BLK", "85469090", "ROL", 18m, 24.50m),
+
+        new("MYK Laticrete", "Tile Adhesives", "L 305G Thinset Adhesive", "Grey - 20 Kg", "10ADCC305GN-20K", "32141000", "BAG", 18m, 217.23m),
+        new("MYK Laticrete", "Epoxy Grouts", "SP100 DUO Epoxy Grout", "Slate Grey - 5 Kg", "10GREK1491-5K", "32141000", "PIL", 18m, 2368.43m),
+        new("MYK Laticrete", "Epoxy Grouts", "SP100 DUO Epoxy Grout", "Platinum - 5 Kg", "10GREK1442-5K", "32141000", "PIL", 18m, 2368.43m),
+        new("MYK Laticrete", "Epoxy Grouts", "SP100 DUO Epoxy Grout", "Bright White - 5 Kg", "10GREK1444-5K", "32141000", "PIL", 18m, 1776.33m),
+        new("MYK Laticrete", "Epoxy Grouts", "SP100 DUO Epoxy Grout", "Silk - 5 Kg", "10GREK1403-5K", "32141000", "PIL", 18m, 2368.43m),
+        new("MYK Laticrete", "Construction Chemicals", "Tile Spacer", "2 mm (100 N x 10 Packet)", "10ATSP1SP2-N2", "39259090", "CAR", 18m, 262.77m),
+        new("MYK Laticrete", "Construction Chemicals", "Tile Spacer", "3 mm (100 N x 10 Packet)", "10ATSP1SP3-N2", "39259090", "CAR", 18m, 306.56m),
+        new("MYK Laticrete", "Tile Adhesives", "L 313 Adhesive", "White - 20 Kg", "10ADCC313W-20K", "32141000", "BAG", 18m, 451.08m),
+        new("MYK Laticrete", "Tile Adhesives", "L 313 Adhesive", "Grey - 20 Kg", "10ADCC313G-20K", "32141000", "BAG", 18m, 381.90m),
+        new("MYK Laticrete", "Tile Adhesives", "PUA 212 Adhesive", "8 Kg", "10ADPUA212-8K", "32141000", "PIL", 18m, 2446.16m),
+        new("MYK Laticrete", "Tile Adhesives", "L 335 Adhesive", "Grey - 20kg Bag", "10ADCCM335G-20K", "32141000", "BAG", 18m, 861.00m),
+        new("MYK Laticrete", "Tile Adhesives", "325 HIGH FLEX Adhesive", "Grey - 20kg", "10ADCC325HFG-20K", "32141000", "BAG", 18m, 695.46m),
+
+        new("Somany", "Sanitaryware", "TULIP CORNER BASIN", "B.WT", "17111030005101", "69109000", "PCS", 18m, 916.00m, 2290.00m),
+        new("Somany", "Sanitaryware", "NEXIS WALL HUNG WASH BASIN", "B.WT", "17111005080101", "69109000", "PCS", 18m, 636.00m, 1590.00m),
+        new("Somany", "Sanitaryware", "IMPULSE WALL HUNG WASH BASIN", "B.WT", "17111005079101", "69109000", "PCS", 18m, 524.00m, 1310.00m),
+        new("Somany", "Sanitaryware", "EWC S WITH S/COVER PVC CISTERN SPRING", "B.WT", "17112012056101", "69109000", "PCS", 18m, 1646.04m, 4730.00m),
+        new("Somany", "Sanitaryware", "FLAT BACK URINAL -SMALL", "B.WT", "17113027008101", "69109000", "PCS", 18m, 1040.00m, 2600.00m),
+        new("Somany", "Sanitaryware", "SPRING SINGLE FLUSH PVC CISTERN", "B.WT", "17118021619101", "39229000", "PCS", 18m, 582.00m, 1410.00m),
+        new("Somany", "Sanitaryware", "EWC 'S'", "B.WT", "17112012004101", "69109000", "PCS", 18m, 1008.75m, 2690.00m),
+        new("Somany", "Sanitaryware", "DURON SOFT CLOSE SEAT COVER", "B.WT", "17118034131101", "39222000", "PCS", 18m, 354.75m, 860.00m),
+        new("Somany", "Sanitaryware", "FOLK WALL HUNG BASIN", "B.WT", "17111005069101", "69109000", "PCS", 18m, 736.00m, 1840.00m),
+        new("Somany", "Sanitaryware", "LOOM WALL HUNG BASIN", "B.WT", "17111005107101", "69109000", "PCS", 18m, 676.00m, 1690.00m),
+        new("Somany", "Sanitaryware", "ORISSA PAN 23\" RIMLESS", "B.WT", "17112023115101", "69109000", "PCS", 18m, 1020.00m, 2550.00m),
+
+        // Batch 6: Purchase-list-02 (Asian Paints, Anitha Plast, Ashirvad — deduplicated)
+        new("Asian Paints", "Exterior Emulsions", "AP Apex Ultima Protek", "UP1NTN - 4 Ltr", "1090OD48240", "320910", "CAN", 18m, 2111.00m),
+        new("Asian Paints", "Exterior Emulsions", "AP Apex Ultima Protek", "UP1NTN - 20 Ltr", "1090OD48320", "320910", "PIL", 18m, 9801.00m),
+        new("Asian Paints", "Interior Emulsions", "AP Apcolite Premium Emulsion", "BW1A - 10 Ltr", "0011OB25310", "320910", "PIL", 18m, 3065.00m),
+        new("Asian Paints", "Interior Emulsions", "AP Tractor Emulsion", "APTE22N - 900 Ml", "0057B154213", "320910", "CAN", 18m, 163.00m),
+        new("Asian Paints", "Exterior Emulsions", "AP Apex Ultima Exterior Emulsion", "HQ2N - 20 Ltr", "0068B132320", "320910", "PIL", 18m, 9189.00m),
+        new("Asian Paints", "Waterproofing", "AP TruCare Plaster Coat", "White - 5 Kg", "54480908250", "321410", "PAC", 18m, 164.50m),
+        new("Asian Paints", "Waterproofing", "AP SmartCare Waterproof Putty", "Br White - 20 Ltr", "67150912320", "321410", "BAG", 18m, 600.00m),
+        new("Asian Paints", "Primers & Undercoats", "AP Wood Primer", "White - 4 Ltr", "00070908240", "320890", "CAN", 18m, 855.00m),
+        new("Asian Paints", "Exterior Emulsions", "AP Ace Exterior Emulsion", "Ultimate White - 10 Ltr", "0051O678310", "320910", "PIL", 18m, 1831.00m),
+        new("Asian Paints", "Interior Emulsions", "AP Tractor Emulsion", "Super White - 10 Ltr", "00570929310", "320910", "PIL", 18m, 1559.00m),
+        new("Asian Paints", "Interior Emulsions", "AP Tractor Emulsion", "Super White - 20 Ltr", "00570929320", "320910", "PIL", 18m, 3017.00m),
+        new("Asian Paints", "Interior Emulsions", "AP Tractor Emulsion", "TE2 - 10 Ltr", "00579290310", "320910", "PIL", 18m, 1559.00m),
+
+        new("Anitha Plast", "PVC Tile Beading", "PVC Tile Beading 10.5mm", "Ivory", "AP-BDG-105-IVR", "39259090", "PCS", 18m, 17.00m),
+        new("Anitha Plast", "PVC Tile Beading", "PVC Tile Beading 10.5mm", "Pink", "AP-BDG-105-PNK", "39259090", "PCS", 18m, 17.00m),
+        new("Anitha Plast", "PVC Tile Beading", "PVC Tile Beading 10.5mm", "D.Blue", "AP-BDG-105-DBLU", "39259090", "PCS", 18m, 17.00m),
+
+        new("Ashirvad", "Plumbing Water Tanks", "Ashirvad White Water Tank", "500 Ltr", "ASH-TANK-WHT-500L", "39251000", "PCS", 18m, 3601.70m),
+        new("Ashirvad", "Plumbing Water Tanks", "Ashirvad White Water Tank", "700 Ltr", "ASH-TANK-WHT-700L", "39251000", "PCS", 18m, 5042.37m),
+        new("Ashirvad", "Plumbing Water Tanks", "Ashirvad White Water Tank", "1000 Ltr", "ASH-TANK-WHT-1000L", "39251000", "PCS", 18m, 7203.39m),
+        new("Ashirvad", "Plumbing Water Tanks", "Ashirvad Suddh Water Tank", "1000 Ltr", "ASH-TANK-SUDDH-1000L", "39251000", "PCS", 18m, 5720.34m),
+
+        // Batch 7: Purchase-list-03 (Asian Paints & Cera-Chem — deduplicated)
+        new("Asian Paints", "Enamels & Wood Finishes", "AP Apcorustshield", "Smoke Grey-G - 1 Ltr", "56580616210", "320890", "CAN", 18m, 252.00m),
+        new("Asian Paints", "Enamels & Wood Finishes", "AP Apcorustshield", "Br White - 4 Ltr", "56580912240", "320890", "CAN", 18m, 1050.00m),
+        new("Asian Paints", "Enamels & Wood Finishes", "AP Apcolite Gloss Enamel", "Royal Ivory - 500 Ml", "00010331150", "320890", "CAN", 18m, 142.00m),
+        new("Asian Paints", "Primers & Undercoats", "AP Wood Primer", "White - 1 Ltr", "00070908210", "320890", "CAN", 18m, 209.00m),
+        new("Asian Paints", "Enamels & Wood Finishes", "AP Apcolite Premium Satin Enamel", "SE20 Jolly Holly - 20 Ltr", "0064SE20073", "320890", "PIL", 18m, 6495.12m),
+        new("Asian Paints", "Enamels & Wood Finishes", "AP Apcolite Premium Satin Enamel", "SE20 Jolly Holly - 4 Ltr", "0064SE20086", "320890", "CAN", 18m, 1320.82m),
+
+        new("Cera-Chem", "Tile Grouts", "CERA FIL 40", "Brown / 1 Kg", "CER-FIL40-BRN-1K", "38244010", "PCS", 18m, 31.62m),
+        new("Cera-Chem", "Tile Grouts", "CERA FIL 40", "Terracotta / 1 Kg", "CER-FIL40-TER-1K", "38244010", "PCS", 18m, 31.62m),
+        new("Cera-Chem", "Tile Grouts", "CERA FIL 40", "New Copper Cloud / 1 Kg", "CER-FIL40-NCC-1K", "38244010", "PCS", 18m, 31.62m),
+        new("Cera-Chem", "Tile Grouts", "CERA FIL 40", "Blue / 1 Kg", "CER-FIL40-BLU-1K", "38244010", "PCS", 18m, 31.62m),
+        new("Cera-Chem", "Tile Grouts", "CERA FIL 40", "Special Colour Coffee Brown / 1 Kg", "CER-FIL40-SCBR-1K", "38244010", "PCS", 18m, 41.00m),
+        new("Cera-Chem", "Tile Grouts", "CERA FIL 45", "Brown / 1 Kg", "CER-FIL45-BRN-1K", "38244010", "PCS", 18m, 38.00m),
+        new("Cera-Chem", "Tile Grouts", "CERA FIL 45", "Pink / 1 Kg", "CER-FIL45-PNK-1K", "38244010", "PCS", 18m, 38.00m),
     };
 
     public static IReadOnlyList<CatalogItemSpec> GetCatalogItems() => CatalogItems;
@@ -434,7 +816,8 @@ public static class RealProductCatalogSeeder
             ("PIL", "Pail", "pail", false),
             ("BOX", "Box", "box", false),
             ("LTR", "Litre", "L", true),
-            ("KGS", "Kilogram", "kg", true)
+            ("KGS", "Kilogram", "kg", true),
+            ("COL", "Coil", "coil", false)
         };
 
         var existingUnits = await context.Units.IgnoreQueryFilters()
@@ -462,21 +845,27 @@ public static class RealProductCatalogSeeder
         var existingTaxes = await context.TaxRates.IgnoreQueryFilters()
             .Where(t => t.TenantId == tenantId && !t.IsDeleted)
             .ToListAsync(cancellationToken);
-        var gst18 = existingTaxes.FirstOrDefault(t => t.RatePercentage == 18m);
-        if (gst18 == null)
+        var taxMap = existingTaxes
+            .GroupBy(t => decimal.Round(t.RatePercentage, 2))
+            .ToDictionary(g => g.Key, g => g.First());
+
+        foreach (var pct in CatalogItems.Select(x => decimal.Round(x.GstRatePct, 2)).Distinct())
         {
-            gst18 = new TaxRate
+            if (taxMap.ContainsKey(pct)) continue;
+            var rate = new TaxRate
             {
                 TenantId = tenantId,
-                Name = "GST 18%",
-                RatePercentage = 18m,
-                CgstRate = 9m,
-                SgstRate = 9m,
-                IgstRate = 18m,
+                Name = $"GST {pct:0.##}%",
+                RatePercentage = pct,
+                CgstRate = decimal.Round(pct / 2m, 2),
+                SgstRate = decimal.Round(pct / 2m, 2),
+                IgstRate = pct,
                 IsActive = true
             };
-            context.TaxRates.Add(gst18);
+            context.TaxRates.Add(rate);
+            taxMap[pct] = rate;
         }
+        var gst18 = taxMap[18m];
         await context.SaveChangesAsync(cancellationToken);
 
         var existingBrands = await context.Brands.IgnoreQueryFilters()
@@ -562,12 +951,16 @@ public static class RealProductCatalogSeeder
 
         var existingVariants = await context.ProductVariants.IgnoreQueryFilters()
             .Include(v => v.Product)
+                .ThenInclude(p => p!.Brand)
             .Where(v => v.TenantId == tenantId && !v.IsDeleted)
             .ToListAsync(cancellationToken);
         var variantBySku = new Dictionary<string, ProductVariant>(StringComparer.OrdinalIgnoreCase);
+        var variantByIdentity = new Dictionary<string, ProductVariant>(StringComparer.OrdinalIgnoreCase);
         foreach (var ev in existingVariants)
         {
             variantBySku.TryAdd(ev.SKU.Trim(), ev);
+            var idKey = $"{ev.Product?.Brand?.Name ?? string.Empty}||{ev.Product?.Name ?? string.Empty}||{ev.VariantName.Trim()}";
+            variantByIdentity.TryAdd(idKey, ev);
         }
 
         var existingStockKeys = new HashSet<(Guid BranchId, Guid VariantId)>(
@@ -582,26 +975,32 @@ public static class RealProductCatalogSeeder
         int zeroStocksCreated = 0;
         int prodSeq = 1;
         var seenSkus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenIdentities = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var spec in CatalogItems)
         {
             var normalizedSku = spec.Sku.Trim();
-            if (!seenSkus.Add(normalizedSku))
+            var specIdentity = $"{spec.BrandName.Trim()}||{spec.ProductName.Trim()}||{spec.VariantName.Trim()}";
+            if (!seenSkus.Add(normalizedSku) || !seenIdentities.Add(specIdentity))
                 continue;
 
-            if (variantBySku.TryGetValue(normalizedSku, out var existingVariant))
+            var matchedVariant = variantBySku.TryGetValue(normalizedSku, out var bySku)
+                ? bySku
+                : variantByIdentity.GetValueOrDefault(specIdentity);
+
+            if (matchedVariant != null)
             {
                 // Preserve existing prices and branch stocks; only ensure missing zero-stock branch rows exist
                 foreach (var branch in activeBranches)
                 {
-                    if (!existingStockKeys.Add((branch.Id, existingVariant.Id))) continue;
+                    if (!existingStockKeys.Add((branch.Id, matchedVariant.Id))) continue;
                     context.BranchStocks.Add(new BranchStock
                     {
                         TenantId = tenantId,
                         CompanyId = branch.CompanyId,
                         BranchId = branch.Id,
-                        ProductId = existingVariant.ProductId,
-                        ProductVariantId = existingVariant.Id,
+                        ProductId = matchedVariant.ProductId,
+                        ProductVariantId = matchedVariant.Id,
                         CurrentStock = 0m,
                         AllocatedStock = 0m,
                         MinStockLevel = 5m,
@@ -651,6 +1050,9 @@ public static class RealProductCatalogSeeder
             var unit = unitMap.TryGetValue(spec.UnitCode, out var mappedUnit)
                 ? mappedUnit
                 : unitMap["PCS"];
+            var taxRate = taxMap.TryGetValue(decimal.Round(spec.GstRatePct, 2), out var mappedTax)
+                ? mappedTax
+                : gst18;
 
             var variant = new ProductVariant
             {
@@ -660,7 +1062,7 @@ public static class RealProductCatalogSeeder
                 VariantName = spec.VariantName,
                 SKU = normalizedSku,
                 UnitId = unit.Id,
-                TaxRateId = gst18.Id,
+                TaxRateId = taxRate.Id,
                 PurchasePrice = purchaseInclGst,
                 SellingPrice = defaultSelling,
                 MRP = mrp,
