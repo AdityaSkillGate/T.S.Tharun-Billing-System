@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useFeatures } from '../../context/FeatureConfigContext';
+import { SortableTh, TableToolbar, useTableSort } from '../../components/TableControls';
 import api from '../../api/client';
 import { A4InvoiceModal } from '../../components/A4InvoiceModal';
 import { ReturnExchangeModal } from '../../components/ReturnExchangeModal';
@@ -152,6 +154,8 @@ interface HeldSale {
 
 export const PosBillingPage: React.FC = () => {
   const { selectedBranchId, setSelectedBranchId, selectedBranch, user } = useAuth();
+  const { hasFeature } = useFeatures();
+  const canEditBill = hasFeature('bill.edit');
 
   const branchesByCompany = useMemo(() => {
     const map: { [header: string]: NonNullable<typeof user>['branches'] } = {};
@@ -227,6 +231,7 @@ export const PosBillingPage: React.FC = () => {
   const [showHistoryModal, setShowHistoryModal] = useState<boolean>(false);
   const [salesHistory, setSalesHistory] = useState<any[]>([]);
   const [historySearch, setHistorySearch] = useState<string>('');
+  const historyTable = useTableSort(salesHistory);
 
   // Post-Checkout Return & Exchange Modals
   const [showReturnModal, setShowReturnModal] = useState<boolean>(false);
@@ -419,7 +424,7 @@ export const PosBillingPage: React.FC = () => {
           discountMode: 'PCT',
           discountPercentage: 0,
           discountAmount: 0,
-          taxRatePercentage: item.taxRatePercentage || 18,
+          taxRatePercentage: Number(item.taxRatePercentage ?? 0),
           lineTotal: 0,
         };
         return [...prev, recalculateCartLine(newItem)];
@@ -545,9 +550,11 @@ export const PosBillingPage: React.FC = () => {
       alert('Cart is empty. Please add items before checking out.');
       return;
     }
-    setCashTendered(grandTotal);
-    setSplitCash(Math.floor(grandTotal / 2));
-    setSplitUpi(grandTotal - Math.floor(grandTotal / 2));
+    if (!editingSaleId) {
+      setCashTendered(grandTotal);
+      setSplitCash(Math.floor(grandTotal / 2));
+      setSplitUpi(grandTotal - Math.floor(grandTotal / 2));
+    }
     setShowPaymentModal(true);
   };
 
@@ -568,6 +575,7 @@ export const PosBillingPage: React.FC = () => {
     setIsSubmitting(true);
 
     try {
+      const safeCashTendered = Number.isFinite(Number(cashTendered)) ? Math.max(0, Number(cashTendered)) : 0;
       const paymentsList = [];
       if (paymentMethod === 5) {
         // Split
@@ -575,7 +583,7 @@ export const PosBillingPage: React.FC = () => {
         paymentsList.push({ paymentMethod: 2, amount: Number(splitUpi), referenceNumber: upiRef });
       } else if (paymentMethod === 1) {
         // Cash
-        paymentsList.push({ paymentMethod: 1, amount: Number(cashTendered) });
+        paymentsList.push({ paymentMethod: 1, amount: safeCashTendered });
       } else if (paymentMethod === 4) {
         // Credit (Pay later / Khata)
         paymentsList.push({ paymentMethod: 4, amount: 0 });
@@ -603,7 +611,7 @@ export const PosBillingPage: React.FC = () => {
         eWayBillNumber: eWayBillNumber.trim() || null,
         vehicleDetails: vehicleDetails.trim() || null,
         primaryPaymentMethod: paymentMethod,
-        paidAmount: paymentMethod === 4 ? 0 : (paymentMethod === 1 ? Number(cashTendered) : paymentMethod === 5 ? Number(splitCash) + Number(splitUpi) : grandTotal),
+        paidAmount: paymentMethod === 4 ? 0 : (paymentMethod === 1 ? safeCashTendered : paymentMethod === 5 ? Number(splitCash) + Number(splitUpi) : grandTotal),
         isCreditLimitOverride,
         creditLimitOverrideReason: isCreditLimitOverride ? creditLimitOverrideReason : null,
         items: cart.map((i) => ({
@@ -688,6 +696,7 @@ export const PosBillingPage: React.FC = () => {
 
       const billingAddr = sale.customerBillingAddress || sale.customerAddress || '';
       setCustomerName(sale.customerName || 'Walk-in Customer');
+      setCustomerSearchQuery(sale.customerId ? (sale.customerName || '') : '');
       setCustomerLegalName(sale.customerLegalName || '');
       setCustomerTradeName(sale.customerTradeName || '');
       setCustomerPhone(sale.customerPhone || '');
@@ -732,7 +741,7 @@ export const PosBillingPage: React.FC = () => {
       const primaryPm = Number(sale.primaryPaymentMethod) || 1;
       setPaymentMethod(primaryPm);
       if (primaryPm === 1) {
-        setCashTendered(Number(sale.paidAmount) || Number(sale.grandTotal) || 0);
+        setCashTendered(sale.paidAmount != null ? Number(sale.paidAmount) : (Number(sale.grandTotal) || 0));
       } else if (primaryPm === 5 && Array.isArray(sale.payments)) {
         const cashPay = sale.payments.find((p: any) => Number(p.paymentMethod) === 1);
         const upiPay = sale.payments.find((p: any) => Number(p.paymentMethod) === 2);
@@ -1237,9 +1246,20 @@ export const PosBillingPage: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2 bg-white border border-slate-200 rounded-lg px-2.5 py-1 shadow-2xs">
               <div className="flex items-center space-x-1.5">
                 <span className="text-[10px] uppercase font-bold text-slate-400">Bill To:</span>
-                <span className="font-bold text-slate-900 truncate max-w-[130px] sm:max-w-[160px]" title={customerName}>
-                  {customerName}
-                </span>
+                {!selectedCustomerId ? (
+                  <input
+                    type="text"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="Walk-in Customer"
+                    title="Edit customer name for this bill"
+                    className="px-1.5 py-0.5 bg-slate-50 border border-slate-200 rounded font-bold text-slate-900 w-32 sm:w-40 text-xs focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  />
+                ) : (
+                  <span className="font-bold text-slate-900 truncate max-w-[130px] sm:max-w-[160px]" title={customerName}>
+                    {customerName}
+                  </span>
+                )}
                 {selectedCustomer && (
                   <button
                     type="button"
@@ -1509,7 +1529,18 @@ export const PosBillingPage: React.FC = () => {
                       </td>
                       {documentType === 1 && (
                         <td className="py-2.5 px-2 text-center">
-                          <span className="font-mono text-[11px] bg-slate-100 px-1 py-0.5 rounded text-slate-600">
+                          <span
+                            title={
+                              (item.taxRatePercentage || 0) <= 0
+                                ? 'This product is set to Exempt (0%) GST in the Product Catalogue. Update its Tax Rate if GST applies.'
+                                : `GST ${item.taxRatePercentage}%`
+                            }
+                            className={`font-mono text-[11px] px-1 py-0.5 rounded font-semibold ${
+                              (item.taxRatePercentage || 0) <= 0
+                                ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
                             {item.taxRatePercentage}%
                           </span>
                         </td>
@@ -1670,6 +1701,11 @@ export const PosBillingPage: React.FC = () => {
                       ₹{estimatedGst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
                   </div>
+                  {cart.some((i) => (i.taxRatePercentage || 0) <= 0) && (
+                    <div className="text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1 font-medium">
+                      ⚠ One or more items are set to <strong>Exempt (0% GST)</strong> in Product Catalogue.
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -1702,7 +1738,9 @@ export const PosBillingPage: React.FC = () => {
 
               <button
                 onClick={() => {
-                  setPaymentMethod(1);
+                  if (!editingSaleId) {
+                    setPaymentMethod(1);
+                  }
                   handleOpenPayment();
                 }}
                 disabled={cart.length === 0}
@@ -1762,16 +1800,27 @@ export const PosBillingPage: React.FC = () => {
                   <label className="block text-slate-700 font-semibold mb-1">Cash Tendered by Customer (₹)</label>
                   <input
                     type="number"
+                    min="0"
+                    step="0.01"
                     value={cashTendered}
-                    onChange={(e) => setCashTendered(Number(e.target.value))}
+                    onChange={(e) => setCashTendered(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
                     className="w-full text-xl font-black text-slate-900 p-2.5 border border-slate-300 rounded-lg text-center"
                   />
                 </div>
 
                 {/* Quick Denominations */}
-                <div className="flex space-x-2">
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setCashTendered(0)}
+                    className="flex-1 min-w-[82px] py-1 bg-rose-50 border border-rose-300 rounded text-rose-800 font-bold hover:bg-rose-100"
+                    title="Goods dispatched now, delivery boy collects later (tracked in Khata)"
+                  >
+                    ₹0 (Due)
+                  </button>
                   {[100, 200, 500, 2000].map((d) => (
                     <button
+                      type="button"
                       key={d}
                       onClick={() => setCashTendered(d)}
                       className="flex-1 py-1 bg-white border border-slate-300 rounded text-slate-700 font-bold hover:bg-indigo-50"
@@ -1780,6 +1829,7 @@ export const PosBillingPage: React.FC = () => {
                     </button>
                   ))}
                   <button
+                    type="button"
                     onClick={() => setCashTendered(grandTotal)}
                     className="flex-1 py-1 bg-indigo-50 text-indigo-700 font-bold border border-indigo-200 rounded"
                   >
@@ -2060,7 +2110,7 @@ export const PosBillingPage: React.FC = () => {
         <A4InvoiceModal
           invoice={lastInvoice}
           autoPrint={autoPrintInvoice}
-          onEditBill={(inv) => handleStartEditBill(inv)}
+          onEditBill={canEditBill ? (inv) => handleStartEditBill(inv) : undefined}
           onReturnOrExchange={(inv) => {
             setShowInvoiceModal(false);
             setAutoPrintInvoice(false);
@@ -2105,20 +2155,35 @@ export const PosBillingPage: React.FC = () => {
               </div>
             </div>
 
+            <TableToolbar
+              sort={historyTable.sort}
+              filterText={historyTable.filterText}
+              onFilterTextChange={historyTable.setFilterText}
+              placeholder="Quick filter loaded bills..."
+              totalCount={salesHistory.length}
+              filteredCount={historyTable.processedRows.length}
+              hasExtraFilters={Boolean(historySearch.trim())}
+              extraClear={() => {
+                setHistorySearch('');
+                loadSalesHistory('');
+              }}
+              onClear={historyTable.clearSortAndFilter}
+            />
+
             <table className="w-full text-left text-xs text-slate-600">
               <thead className="bg-slate-50 text-slate-700 font-semibold uppercase tracking-wider text-[10px]">
                 <tr>
-                  <th className="py-2.5 px-3">Invoice #</th>
-                  <th className="py-2.5 px-3">Date</th>
-                  <th className="py-2.5 px-3">Customer</th>
-                  <th className="py-2.5 px-3">Mode</th>
-                  <th className="py-2.5 px-3 text-right">Grand Total</th>
-                  <th className="py-2.5 px-3 text-center">Status</th>
+                  <SortableTh label="Invoice #" sortKey="invoiceNumber" sort={historyTable.sort} onSort={historyTable.toggleSort} className="py-2.5 px-3" />
+                  <SortableTh label="Date" sortKey="invoiceDate" sort={historyTable.sort} onSort={historyTable.toggleSort} className="py-2.5 px-3" />
+                  <SortableTh label="Customer" sortKey="customerName" sort={historyTable.sort} onSort={historyTable.toggleSort} className="py-2.5 px-3" />
+                  <SortableTh label="Mode" sortKey="documentTypeName" sort={historyTable.sort} onSort={historyTable.toggleSort} className="py-2.5 px-3" />
+                  <SortableTh label="Grand Total" sortKey="grandTotal" sort={historyTable.sort} onSort={historyTable.toggleSort} align="right" className="py-2.5 px-3" />
+                  <SortableTh label="Status" sortKey="statusName" sort={historyTable.sort} onSort={historyTable.toggleSort} align="center" className="py-2.5 px-3" />
                   <th className="py-2.5 px-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {salesHistory.map((s) => (
+                {historyTable.processedRows.map((s) => (
                   <tr key={s.id} className="hover:bg-slate-50">
                     <td className="py-2.5 px-3 font-mono font-bold text-indigo-600">{s.invoiceNumber}</td>
                     <td className="py-2.5 px-3 text-slate-500">
@@ -2153,7 +2218,7 @@ export const PosBillingPage: React.FC = () => {
                       </span>
                     </td>
                     <td className="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
-                      {s.statusName !== 'Cancelled' && s.statusName !== 'Refunded' && s.statusName !== 'PartiallyRefunded' && Number(s.returnedAmount || 0) <= 0 && (
+                      {canEditBill && s.statusName !== 'Cancelled' && s.statusName !== 'Refunded' && s.statusName !== 'PartiallyRefunded' && Number(s.returnedAmount || 0) <= 0 && (
                         <button
                           onClick={() => handleStartEditBill(s)}
                           className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded font-bold text-[11px] inline-flex items-center space-x-1 cursor-pointer"

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../api/client';
+import { SortableTh, TableToolbar, useTableSort } from '../../components/TableControls';
 import {
   Banknote,
   Building2,
@@ -209,6 +210,7 @@ export const ExpensesAndClosingPage: React.FC = () => {
 
   // Data State
   const [vouchers, setVouchers] = useState<ExpenseVoucher[]>([]);
+  const vouchersTable = useTableSort(vouchers);
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
   const [pettyFunds, setPettyFunds] = useState<PettyCashFund[]>([]);
   const [activeFundId, setActiveFundId] = useState<string>('');
@@ -797,31 +799,40 @@ export const ExpensesAndClosingPage: React.FC = () => {
 
           {/* Vouchers Table */}
           <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <TableToolbar
+              sort={vouchersTable.sort}
+              filterText={vouchersTable.filterText}
+              onFilterTextChange={vouchersTable.setFilterText}
+              placeholder="Quick filter expense vouchers..."
+              totalCount={vouchers.length}
+              filteredCount={vouchersTable.processedRows.length}
+              onClear={vouchersTable.clearSortAndFilter}
+            />
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm text-slate-700">
                 <thead className="bg-slate-50 text-slate-500 text-xs font-semibold uppercase tracking-wider border-b border-slate-200">
                   <tr>
-                    <th className="px-4 py-3">Voucher #</th>
-                    <th className="px-4 py-3">Date</th>
-                    <th className="px-4 py-3">Branch</th>
-                    <th className="px-4 py-3">Category</th>
-                    <th className="px-4 py-3">Payee / Description</th>
-                    <th className="px-4 py-3">Payment</th>
-                    <th className="px-4 py-3 text-right">Amount (₹)</th>
-                    <th className="px-4 py-3 text-center">Status</th>
+                    <SortableTh label="Voucher #" sortKey="voucherNumber" sort={vouchersTable.sort} onSort={vouchersTable.toggleSort} className="px-4 py-3" />
+                    <SortableTh label="Date" sortKey="voucherDate" sort={vouchersTable.sort} onSort={vouchersTable.toggleSort} className="px-4 py-3" />
+                    <SortableTh label="Branch" sortKey="branchName" sort={vouchersTable.sort} onSort={vouchersTable.toggleSort} className="px-4 py-3" />
+                    <SortableTh label="Category" sortKey="categoryName" sort={vouchersTable.sort} onSort={vouchersTable.toggleSort} className="px-4 py-3" />
+                    <SortableTh label="Payee / Description" sortKey="payeeName" sort={vouchersTable.sort} onSort={vouchersTable.toggleSort} className="px-4 py-3" />
+                    <SortableTh label="Payment" sortKey="paymentMethodName" sort={vouchersTable.sort} onSort={vouchersTable.toggleSort} className="px-4 py-3" />
+                    <SortableTh label="Amount (₹)" sortKey="totalAmount" sort={vouchersTable.sort} onSort={vouchersTable.toggleSort} align="right" className="px-4 py-3" />
+                    <SortableTh label="Status" sortKey="statusName" sort={vouchersTable.sort} onSort={vouchersTable.toggleSort} align="center" className="px-4 py-3" />
                     <th className="px-4 py-3 text-center">GL Voucher</th>
                     <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 font-normal">
-                  {vouchers.length === 0 ? (
+                  {vouchersTable.processedRows.length === 0 ? (
                     <tr>
                       <td colSpan={10} className="px-4 py-8 text-center text-slate-400">
                         No expense vouchers recorded for the selected filter.
                       </td>
                     </tr>
                   ) : (
-                    vouchers.map(v => (
+                    vouchersTable.processedRows.map(v => (
                       <tr key={v.id} className="hover:bg-slate-50 transition-colors">
                         <td className="px-4 py-3 font-mono font-medium text-slate-900">{v.voucherNumber}</td>
                         <td className="px-4 py-3 text-xs text-slate-500">

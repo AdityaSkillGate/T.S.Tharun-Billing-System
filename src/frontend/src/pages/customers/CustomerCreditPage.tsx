@@ -1,11 +1,22 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useFeatures } from '../../context/FeatureConfigContext';
 import api from '../../api/client';
 import CustomerFormModal from '../../components/CustomerFormModal';
 import GstinHistoryModal from '../../components/GstinHistoryModal';
 import { WhatsAppShareModal } from '../../components/WhatsAppShareModal';
+import { SortableTh, TableToolbar, useTableSort } from '../../components/TableControls';
 import { formatCustomerDueWhatsAppMessage } from '../../utils/whatsapp';
 import { getVerificationBadgeStyle, CustomerRecord } from '../../utils/gstin';
+import {
+  UpiQrSvg,
+  OFFICIAL_BANK_DETAILS,
+  buildUpiPaymentUri,
+  getBrandUpiId,
+  getBrandGpayNumber,
+  printDocumentElement,
+} from '../../components/BillBankQrSection';
+import { BrandKey } from '../../components/BrandLogo';
 import {
   Users,
   CreditCard,
@@ -44,6 +55,17 @@ interface CustomerSummary {
   unallocatedAdvanceBalance: number;
   netReceivableBalance: number;
   companyBalances: {
+    companyId: string;
+    companyName: string;
+    companyGstin?: string;
+    outstandingBalance: number;
+    overdueBalance: number;
+    unallocatedAdvance: number;
+  }[];
+  branchBalances?: {
+    branchId: string;
+    branchName: string;
+    branchCode: string;
     companyId: string;
     companyName: string;
     companyGstin?: string;
@@ -115,6 +137,8 @@ interface LedgerEntry {
   entryType: number;
   entryTypeName: string;
   entryDate: string;
+  invoiceDate?: string;
+  paymentMethodName?: string;
   referenceNumber: string;
   debitAmount: number;
   creditAmount: number;
@@ -170,6 +194,7 @@ interface ArDashboard {
 
 export const CustomerCreditPage: React.FC = () => {
   const { user, selectedBranchId } = useAuth();
+  const { hasFeature } = useFeatures();
 
   const [activeTab, setActiveTab] = useState<'customers' | 'payments' | 'aging'>('customers');
   const [loading, setLoading] = useState<boolean>(true);
@@ -217,15 +242,43 @@ export const CustomerCreditPage: React.FC = () => {
   const [configCreditDays, setConfigCreditDays] = useState<number>(30);
   const [configIsBlocked, setConfigIsBlocked] = useState<boolean>(false);
 
-  // Statement state
-  const [statementCompanyId, setStatementCompanyId] = useState<string>('');
-  const [statementStartDate, setStatementStartDate] = useState<string>(
-    new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
-  );
+  // Statement state (Branch-wise + Date presets with Lifetime default)
+  const [statementBranchId, setStatementBranchId] = useState<string>(''); // '' = All Branches
+  const [statementPreset, setStatementPreset] = useState<'today' | 'week' | 'month' | 'year' | 'lifetime' | 'custom'>('lifetime');
+  const [statementStartDate, setStatementStartDate] = useState<string>('');
   const [statementEndDate, setStatementEndDate] = useState<string>(
     new Date().toISOString().split('T')[0]
   );
   const [statementData, setStatementData] = useState<any | null>(null);
+  const [statementLoading, setStatementLoading] = useState<boolean>(false);
+
+  const [detailsBranchFilter, setDetailsBranchFilter] = useState<string>(''); // '' = All Branches
+  const [detailsPreset, setDetailsPreset] = useState<'today' | 'week' | 'month' | 'year' | 'lifetime' | 'custom'>('lifetime');
+  const [detailsStartDate, setDetailsStartDate] = useState<string>('');
+  const [detailsEndDate, setDetailsEndDate] = useState<string>(new Date().toISOString().split('T')[0]);
+
+  const computeDatePresetRange = (preset: 'today' | 'week' | 'month' | 'year' | 'lifetime') => {
+    const today = new Date();
+    const toIso = (d: Date) => d.toISOString().split('T')[0];
+    if (preset === 'lifetime') {
+      return { start: '', end: toIso(today), isLifetime: true };
+    }
+    if (preset === 'today') {
+      return { start: toIso(today), end: toIso(today), isLifetime: false };
+    }
+    if (preset === 'week') {
+      const start = new Date(today);
+      start.setDate(today.getDate() - 6);
+      return { start: toIso(start), end: toIso(today), isLifetime: false };
+    }
+    if (preset === 'month') {
+      const start = new Date(today.getFullYear(), today.getMonth(), 1);
+      return { start: toIso(start), end: toIso(today), isLifetime: false };
+    }
+    // year (financial year or calendar year: Jan 1 to today)
+    const start = new Date(today.getFullYear(), 0, 1);
+    return { start: toIso(start), end: toIso(today), isLifetime: false };
+  };
 
   // Load initial data
   useEffect(() => {
@@ -271,14 +324,26 @@ export const CustomerCreditPage: React.FC = () => {
   }, [user?.branches]);
 
   // Handle open customer details
-  const handleOpenCustomerDetails = async (c: any) => {
-    setSelectedCustomer(c);
-    setShowDetailsModal(true);
+  const loadCustomerDetailsData = async (
+    custId: string,
+    branchId: string,
+    start: string,
+    end: string,
+    isLifetime: boolean
+  ) => {
     try {
+      const ledgerParams: Record<string, string> = {};
+      if (branchId) ledgerParams.branchId = branchId;
+      if (!isLifetime && start) ledgerParams.fromDate = `${start}T00:00:00Z`;
+      if (!isLifetime && end) ledgerParams.toDate = `${end}T23:59:59Z`;
+
+      const invParams: Record<string, string> = {};
+      if (branchId) invParams.branchId = branchId;
+
       const [summaryRes, ledgerRes, invRes] = await Promise.all([
-        api.get(`/customers/${c.id}/ar-summary`),
-        api.get(`/customers/${c.id}/ledger`),
-        api.get(`/customers/${c.id}/invoices/outstanding`),
+        api.get(`/customers/${custId}/ar-summary`),
+        api.get(`/customers/${custId}/ledger`, { params: ledgerParams }),
+        api.get(`/customers/${custId}/invoices/outstanding`, { params: invParams }),
       ]);
       setSelectedCustomerSummary(summaryRes.data);
       setCustomerLedger(ledgerRes.data);
@@ -288,29 +353,50 @@ export const CustomerCreditPage: React.FC = () => {
     }
   };
 
-  // Open statement modal
-  const handleOpenStatement = async (c: any) => {
+  const handleOpenCustomerDetails = async (c: any) => {
     setSelectedCustomer(c);
-    const defaultCompId = availableCompanies[0]?.id || '';
-    setStatementCompanyId(defaultCompId);
-    setShowStatementModal(true);
-    fetchStatement(c.id, defaultCompId, statementStartDate, statementEndDate);
+    setDetailsBranchFilter('');
+    setDetailsPreset('lifetime');
+    setDetailsStartDate('');
+    setDetailsEndDate(new Date().toISOString().split('T')[0]);
+    setShowDetailsModal(true);
+    await loadCustomerDetailsData(c.id, '', '', '', true);
   };
 
-  const fetchStatement = async (custId: string, compId: string, start: string, end: string) => {
-    if (!custId || !compId) return;
+  // Open statement modal (defaults to Lifetime & All Branches)
+  const handleOpenStatement = async (c: any) => {
+    setSelectedCustomer(c);
+    setStatementBranchId('');
+    setStatementPreset('lifetime');
+    setStatementStartDate('');
+    const todayStr = new Date().toISOString().split('T')[0];
+    setStatementEndDate(todayStr);
+    setShowStatementModal(true);
+    fetchStatement(c.id, '', '', todayStr, true);
+  };
+
+  const fetchStatement = async (
+    custId: string,
+    branchId: string,
+    start: string,
+    end: string,
+    isLifetime = false
+  ) => {
+    if (!custId) return;
+    setStatementLoading(true);
     try {
-      const res = await api.get(`/customers/${custId}/statement`, {
-        params: {
-          companyId: compId,
-          startDate: `${start}T00:00:00Z`,
-          endDate: `${end}T23:59:59Z`,
-        },
-      });
+      const params: Record<string, string | boolean> = { lifetime: isLifetime };
+      if (branchId) params.branchId = branchId;
+      if (!isLifetime && start) params.startDate = `${start}T00:00:00Z`;
+      if (!isLifetime && end) params.endDate = `${end}T23:59:59Z`;
+
+      const res = await api.get(`/customers/${custId}/statement`, { params });
       setStatementData(res.data);
     } catch (err) {
       console.error('Error fetching statement:', err);
       setStatementData(null);
+    } finally {
+      setStatementLoading(false);
     }
   };
 
@@ -467,6 +553,10 @@ export const CustomerCreditPage: React.FC = () => {
       return matchesSearch;
     });
   }, [customers, searchTerm]);
+
+  const customersTable = useTableSort(filteredCustomers);
+  const paymentsTable = useTableSort(payments);
+  const agingTable = useTableSort(agingReport?.customerRows || []);
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
@@ -697,28 +787,39 @@ export const CustomerCreditPage: React.FC = () => {
 
           {/* Customers Table */}
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+            <TableToolbar
+              sort={customersTable.sort}
+              filterText={customersTable.filterText}
+              onFilterTextChange={customersTable.setFilterText}
+              placeholder="Quick filter customers..."
+              totalCount={filteredCustomers.length}
+              filteredCount={customersTable.processedRows.length}
+              hasExtraFilters={Boolean(searchTerm)}
+              extraClear={() => setSearchTerm('')}
+              onClear={customersTable.clearSortAndFilter}
+            />
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold text-xs uppercase tracking-wider">
-                    <th className="py-3 px-4">Code / Customer</th>
-                    <th className="py-3 px-4">Contact</th>
-                    <th className="py-3 px-4 text-right">Outstanding (Khata)</th>
-                    <th className="py-3 px-4 text-right">Credit Limit</th>
-                    <th className="py-3 px-4 text-center">Credit Days</th>
+                    <SortableTh label="Code / Customer" sortKey="name" sort={customersTable.sort} onSort={customersTable.toggleSort} className="py-3 px-4" />
+                    <SortableTh label="Contact" sortKey="phone" sort={customersTable.sort} onSort={customersTable.toggleSort} className="py-3 px-4" />
+                    <SortableTh label="Outstanding (Khata)" sortKey="outstandingBalance" sort={customersTable.sort} onSort={customersTable.toggleSort} align="right" className="py-3 px-4" />
+                    <SortableTh label="Credit Limit" sortKey="creditLimit" sort={customersTable.sort} onSort={customersTable.toggleSort} align="right" className="py-3 px-4" />
+                    <SortableTh label="Credit Days" sortKey="creditDays" sort={customersTable.sort} onSort={customersTable.toggleSort} align="center" className="py-3 px-4" />
                     <th className="py-3 px-4 text-center">Status</th>
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {filteredCustomers.length === 0 ? (
+                  {customersTable.processedRows.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="text-center py-8 text-slate-400 text-sm">
                         No customer accounts found matching your query.
                       </td>
                     </tr>
                   ) : (
-                    filteredCustomers.map((c) => {
+                    customersTable.processedRows.map((c) => {
                       const isOverLimit = c.creditLimit > 0 && c.outstandingBalance > c.creditLimit;
                       const isNearLimit = c.creditLimit > 0 && c.outstandingBalance >= c.creditLimit * 0.9;
                       const verStyle = getVerificationBadgeStyle(c.verificationStatus);
@@ -875,26 +976,26 @@ export const CustomerCreditPage: React.FC = () => {
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold text-xs uppercase tracking-wider">
-                    <th className="py-3 px-4">Receipt # / Date</th>
-                    <th className="py-3 px-4">Customer</th>
-                    <th className="py-3 px-4">Company & Branch</th>
-                    <th className="py-3 px-4 text-right">Amount Paid</th>
-                    <th className="py-3 px-4 text-right">Allocated</th>
-                    <th className="py-3 px-4 text-right">Advance Balance</th>
-                    <th className="py-3 px-4 text-center">Method</th>
-                    <th className="py-3 px-4 text-center">Status</th>
+                    <SortableTh label="Receipt # / Date" sortKey="paymentDate" sort={paymentsTable.sort} onSort={paymentsTable.toggleSort} className="py-3 px-4" />
+                    <SortableTh label="Customer" sortKey="customerName" sort={paymentsTable.sort} onSort={paymentsTable.toggleSort} className="py-3 px-4" />
+                    <SortableTh label="Company & Branch" sortKey="branchName" sort={paymentsTable.sort} onSort={paymentsTable.toggleSort} className="py-3 px-4" />
+                    <SortableTh label="Amount Paid" sortKey="amount" sort={paymentsTable.sort} onSort={paymentsTable.toggleSort} align="right" className="py-3 px-4" />
+                    <SortableTh label="Allocated" sortKey="allocatedAmount" sort={paymentsTable.sort} onSort={paymentsTable.toggleSort} align="right" className="py-3 px-4" />
+                    <SortableTh label="Advance Balance" sortKey="unallocatedAmount" sort={paymentsTable.sort} onSort={paymentsTable.toggleSort} align="right" className="py-3 px-4" />
+                    <SortableTh label="Method" sortKey="paymentMethodName" sort={paymentsTable.sort} onSort={paymentsTable.toggleSort} align="center" className="py-3 px-4" />
+                    <SortableTh label="Status" sortKey="statusName" sort={paymentsTable.sort} onSort={paymentsTable.toggleSort} align="center" className="py-3 px-4" />
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {payments.length === 0 ? (
+                  {paymentsTable.processedRows.length === 0 ? (
                     <tr>
                       <td colSpan={9} className="text-center py-8 text-slate-400 text-sm">
                         No customer payment receipts recorded yet.
                       </td>
                     </tr>
                   ) : (
-                    payments.map((p) => (
+                    paymentsTable.processedRows.map((p) => (
                       <tr key={p.id} className="hover:bg-slate-50/80 transition">
                         <td className="py-3 px-4">
                           <div className="font-semibold text-slate-900 font-mono">{p.paymentNumber}</div>
@@ -1006,29 +1107,38 @@ export const CustomerCreditPage: React.FC = () => {
 
           {/* Aging table */}
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+            <TableToolbar
+              sort={agingTable.sort}
+              filterText={agingTable.filterText}
+              onFilterTextChange={agingTable.setFilterText}
+              placeholder="Quick filter aging report..."
+              totalCount={agingReport.customerRows.length}
+              filteredCount={agingTable.processedRows.length}
+              onClear={agingTable.clearSortAndFilter}
+            />
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold text-xs uppercase tracking-wider">
-                    <th className="py-3 px-4">Customer</th>
-                    <th className="py-3 px-4">Company</th>
-                    <th className="py-3 px-4 text-right">Total Due</th>
-                    <th className="py-3 px-4 text-right">0-30 Days</th>
-                    <th className="py-3 px-4 text-right">31-60 Days</th>
-                    <th className="py-3 px-4 text-right">61-90 Days</th>
-                    <th className="py-3 px-4 text-right">90+ Days</th>
-                    <th className="py-3 px-4 text-center">Oldest Bill</th>
+                    <SortableTh label="Customer" sortKey="customerName" sort={agingTable.sort} onSort={agingTable.toggleSort} className="py-3 px-4" />
+                    <SortableTh label="Company" sortKey="companyName" sort={agingTable.sort} onSort={agingTable.toggleSort} className="py-3 px-4" />
+                    <SortableTh label="Total Due" sortKey="totalOutstanding" sort={agingTable.sort} onSort={agingTable.toggleSort} align="right" className="py-3 px-4" />
+                    <SortableTh label="0-30 Days" sortKey="currentBucket" sort={agingTable.sort} onSort={agingTable.toggleSort} align="right" className="py-3 px-4" />
+                    <SortableTh label="31-60 Days" sortKey="bucket31To60" sort={agingTable.sort} onSort={agingTable.toggleSort} align="right" className="py-3 px-4" />
+                    <SortableTh label="61-90 Days" sortKey="bucket61To90" sort={agingTable.sort} onSort={agingTable.toggleSort} align="right" className="py-3 px-4" />
+                    <SortableTh label="90+ Days" sortKey="bucketOver90" sort={agingTable.sort} onSort={agingTable.toggleSort} align="right" className="py-3 px-4" />
+                    <SortableTh label="Oldest Bill" sortKey="oldestInvoiceDate" sort={agingTable.sort} onSort={agingTable.toggleSort} align="center" className="py-3 px-4" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {agingReport.customerRows.length === 0 ? (
+                  {agingTable.processedRows.length === 0 ? (
                     <tr>
                       <td colSpan={8} className="text-center py-8 text-slate-400 text-sm">
                         No outstanding receivables in aging register.
                       </td>
                     </tr>
                   ) : (
-                    agingReport.customerRows.map((r, idx) => (
+                    agingTable.processedRows.map((r, idx) => (
                       <tr key={idx} className="hover:bg-slate-50/80 transition">
                         <td className="py-3 px-4">
                           <div className="font-semibold text-slate-900">{r.customerName}</div>
@@ -1337,24 +1447,157 @@ export const CustomerCreditPage: React.FC = () => {
 
             {/* Balances breakdown */}
             {selectedCustomerSummary && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                  <span className="text-[11px] text-slate-500 uppercase font-semibold">Total Outstanding</span>
-                  <p className="text-lg font-bold text-rose-600 mt-0.5">
-                    ₹{selectedCustomerSummary.totalOutstandingBalance.toFixed(2)}
-                  </p>
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                    <span className="text-[11px] text-slate-500 uppercase font-semibold">Total Outstanding</span>
+                    <p className="text-lg font-bold text-rose-600 mt-0.5">
+                      ₹{selectedCustomerSummary.totalOutstandingBalance.toFixed(2)}
+                    </p>
+                  </div>
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                    <span className="text-[11px] text-slate-500 uppercase font-semibold">Total Overdue</span>
+                    <p className="text-lg font-bold text-amber-600 mt-0.5">
+                      ₹{selectedCustomerSummary.totalOverdueBalance.toFixed(2)}
+                    </p>
+                  </div>
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                    <span className="text-[11px] text-slate-500 uppercase font-semibold">Advance Balance</span>
+                    <p className="text-lg font-bold text-emerald-600 mt-0.5">
+                      ₹{selectedCustomerSummary.unallocatedAdvanceBalance.toFixed(2)}
+                    </p>
+                  </div>
                 </div>
-                <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                  <span className="text-[11px] text-slate-500 uppercase font-semibold">Total Overdue</span>
-                  <p className="text-lg font-bold text-amber-600 mt-0.5">
-                    ₹{selectedCustomerSummary.totalOverdueBalance.toFixed(2)}
-                  </p>
-                </div>
-                <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                  <span className="text-[11px] text-slate-500 uppercase font-semibold">Advance Balance</span>
-                  <p className="text-lg font-bold text-emerald-600 mt-0.5">
-                    ₹{selectedCustomerSummary.unallocatedAdvanceBalance.toFixed(2)}
-                  </p>
+
+                {/* Branch-wise & Company-level Breakdown */}
+                {selectedCustomerSummary.branchBalances && selectedCustomerSummary.branchBalances.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    {selectedCustomerSummary.branchBalances.map((bb) => (
+                      <div
+                        key={bb.branchId}
+                        onClick={() => {
+                          const next = detailsBranchFilter === bb.branchId ? '' : bb.branchId;
+                          setDetailsBranchFilter(next);
+                          loadCustomerDetailsData(
+                            selectedCustomer.id,
+                            next,
+                            detailsStartDate,
+                            detailsEndDate,
+                            detailsPreset === 'lifetime'
+                          );
+                        }}
+                        className={`p-2.5 rounded-lg border text-xs cursor-pointer transition ${
+                          detailsBranchFilter === bb.branchId
+                            ? 'bg-indigo-50 border-indigo-400 ring-1 ring-indigo-300'
+                            : 'bg-white border-slate-200 hover:border-indigo-200'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="font-bold text-slate-900 truncate">{bb.branchName}</span>
+                          <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                            {bb.branchCode}
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-slate-500 truncate mt-0.5">{bb.companyName}</div>
+                        <div className="flex items-center justify-between mt-1.5 font-mono font-bold">
+                          <span className={bb.outstandingBalance > 0 ? 'text-rose-600' : 'text-emerald-600'}>
+                            Due: ₹{bb.outstandingBalance.toFixed(2)}
+                          </span>
+                          {bb.unallocatedAdvance > 0 && (
+                            <span className="text-indigo-600 text-[10px]">
+                              Adv: ₹{bb.unallocatedAdvance.toFixed(2)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Filter Bar: Branch Dropdown + Date Presets */}
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(
+                      [
+                        { id: 'today', label: 'Today' },
+                        { id: 'week', label: 'Week' },
+                        { id: 'month', label: 'Monthly' },
+                        { id: 'year', label: 'Year' },
+                        { id: 'lifetime', label: 'Lifetime' },
+                      ] as const
+                    ).map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          setDetailsPreset(p.id);
+                          const range = computeDatePresetRange(p.id);
+                          setDetailsStartDate(range.start);
+                          setDetailsEndDate(range.end);
+                          loadCustomerDetailsData(selectedCustomer.id, detailsBranchFilter, range.start, range.end, range.isLifetime);
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                          detailsPreset === p.id
+                            ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Branch</label>
+                      <select
+                        value={detailsBranchFilter}
+                        onChange={(e) => {
+                          setDetailsBranchFilter(e.target.value);
+                          loadCustomerDetailsData(
+                            selectedCustomer.id,
+                            e.target.value,
+                            detailsStartDate,
+                            detailsEndDate,
+                            detailsPreset === 'lifetime'
+                          );
+                        }}
+                        className="w-full p-1.5 border border-slate-300 rounded text-xs bg-white"
+                      >
+                        <option value="">All Branches (All Companies)</option>
+                        {(user?.branches || []).map((b) => (
+                          <option key={b.branchId} value={b.branchId}>
+                            {b.branchCode ? `${b.branchCode} — ` : ''}{b.branchName} ({b.companyName})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">From Date</label>
+                      <input
+                        type="date"
+                        value={detailsStartDate}
+                        onChange={(e) => {
+                          setDetailsPreset('custom');
+                          setDetailsStartDate(e.target.value);
+                          loadCustomerDetailsData(selectedCustomer.id, detailsBranchFilter, e.target.value, detailsEndDate, false);
+                        }}
+                        className="w-full p-1.5 border border-slate-300 rounded text-xs bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">To Date</label>
+                      <input
+                        type="date"
+                        value={detailsEndDate}
+                        onChange={(e) => {
+                          setDetailsPreset('custom');
+                          setDetailsEndDate(e.target.value);
+                          loadCustomerDetailsData(selectedCustomer.id, detailsBranchFilter, detailsStartDate, e.target.value, false);
+                        }}
+                        className="w-full p-1.5 border border-slate-300 rounded text-xs bg-white"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
@@ -1362,15 +1605,16 @@ export const CustomerCreditPage: React.FC = () => {
             {/* Ledger table */}
             <div className="space-y-2">
               <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                Accounts Receivable Ledger Entries (Audit Trail)
+                Accounts Receivable Ledger Entries (Pending &amp; Payment History)
               </h4>
               <div className="border border-slate-200 rounded-lg overflow-hidden max-h-64 overflow-y-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase">
                     <tr>
-                      <th className="py-2.5 px-3">Date</th>
+                      <th className="py-2.5 px-3">Invoice / Txn Date</th>
                       <th className="py-2.5 px-3">Ref #</th>
-                      <th className="py-2.5 px-3">Type</th>
+                      <th className="py-2.5 px-3">Branch / Company</th>
+                      <th className="py-2.5 px-3">Type / Mode</th>
                       <th className="py-2.5 px-3">Description</th>
                       <th className="py-2.5 px-3 text-right">Debit (₹)</th>
                       <th className="py-2.5 px-3 text-right">Credit (₹)</th>
@@ -1380,20 +1624,34 @@ export const CustomerCreditPage: React.FC = () => {
                   <tbody className="divide-y divide-slate-100 text-slate-700">
                     {customerLedger.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="text-center py-6 text-slate-400">
+                        <td colSpan={8} className="text-center py-6 text-slate-400">
                           No ledger transactions recorded for this customer.
                         </td>
                       </tr>
                     ) : (
                       customerLedger.map((l) => (
                         <tr key={l.id} className="hover:bg-slate-50/80">
-                          <td className="py-2 px-3 text-slate-500">
-                            {new Date(l.entryDate).toLocaleDateString()}
+                          <td className="py-2 px-3 text-slate-700 whitespace-nowrap font-medium">
+                            {new Date(l.invoiceDate || l.entryDate).toLocaleDateString('en-IN')}
+                            {l.invoiceDate && (
+                              <span className="block text-[9px] text-indigo-600 font-semibold">Invoice Date</span>
+                            )}
                           </td>
                           <td className="py-2 px-3 font-mono font-medium text-slate-900">
                             {l.referenceNumber}
                           </td>
-                          <td className="py-2 px-3 text-slate-600 font-medium">{l.entryTypeName}</td>
+                          <td className="py-2 px-3 text-[11px]">
+                            <div className="font-semibold text-slate-800">{l.branchName || '—'}</div>
+                            <div className="text-[10px] text-slate-400">{l.companyName || ''}</div>
+                          </td>
+                          <td className="py-2 px-3 text-slate-600 font-medium">
+                            <div>{l.entryTypeName}</div>
+                            {l.paymentMethodName && (
+                              <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-700 text-[9px] font-bold">
+                                {l.paymentMethodName}
+                              </span>
+                            )}
+                          </td>
                           <td className="py-2 px-3 text-slate-500 max-w-xs truncate">{l.description}</td>
                           <td className="py-2 px-3 text-right font-mono font-semibold text-rose-600">
                             {l.debitAmount > 0 ? `₹${l.debitAmount.toFixed(2)}` : '—'}
@@ -1477,208 +1735,401 @@ export const CustomerCreditPage: React.FC = () => {
       )}
 
       {/* ============================================================== */}
-      {/* MODAL 3: CUSTOMER STATEMENT (PRINTABLE)                        */}
+      {/* MODAL 3: CUSTOMER STATEMENT (DISTINCT PRINTABLE A4 LAYOUT)     */}
       {/* ============================================================== */}
-      {showStatementModal && selectedCustomer && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-4xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-              <div className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-indigo-600" />
-                <h3 className="text-lg font-bold text-slate-900">Customer Account Statement</h3>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => {
-                    if (selectedCustomer) {
-                      setWhatsAppCustomer({
-                        ...selectedCustomer,
-                        companyName: statementData?.companyName,
-                        outstandingBalance: statementData?.closingBalance ?? selectedCustomer.outstandingBalance,
-                      });
-                    }
-                  }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 text-white hover:bg-emerald-700 rounded-lg text-xs font-semibold transition cursor-pointer"
-                >
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  <span>WhatsApp</span>
-                </button>
-                <button
-                  onClick={() => window.print()}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg text-xs font-semibold transition"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>Print Statement</span>
-                </button>
-                <button
-                  onClick={() => setShowStatementModal(false)}
-                  className="text-slate-400 hover:text-slate-600"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
+      {showStatementModal && selectedCustomer && (() => {
+        const isUnitechStmt =
+          (statementData?.companyName || '').toUpperCase().includes('UNITECH') ||
+          (statementData?.branchCode || '').toUpperCase().startsWith('UT');
+        const brandKey: BrandKey = isUnitechStmt ? 'UNITECH' : 'THARUN';
+        const activeUpiId = getBrandUpiId(brandKey);
+        const activeGpayNo = getBrandGpayNumber(brandKey);
+        const payableAmt = Math.max(0, Number(statementData?.closingBalance || 0));
+        const upiUri = buildUpiPaymentUri({
+          upiId: activeUpiId,
+          payeeName: statementData?.companyName || 'T.S. Tharun Paints',
+          amount: payableAmt,
+          docNumber: `KHATA-${statementData?.customerCode || ''}`,
+        });
 
-            {/* Filter controls */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Company</label>
-                <select
-                  value={statementCompanyId}
-                  onChange={(e) => {
-                    setStatementCompanyId(e.target.value);
-                    fetchStatement(selectedCustomer.id, e.target.value, statementStartDate, statementEndDate);
-                  }}
-                  className="w-full p-2 border border-slate-300 rounded text-xs bg-white"
-                >
-                  {availableCompanies.map((comp) => (
-                    <option key={comp.id} value={comp.id}>
-                      {comp.name}
-                    </option>
+        return (
+          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+            <div className="bg-white rounded-2xl max-w-4xl w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+                <div className="flex items-center gap-2">
+                  <FileText className="w-5 h-5 text-indigo-600" />
+                  <h3 className="text-lg font-bold text-slate-900">Customer Ledger Statement</h3>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      if (selectedCustomer) {
+                        setWhatsAppCustomer({
+                          ...selectedCustomer,
+                          companyName: statementData?.companyName,
+                          outstandingBalance: statementData?.closingBalance ?? selectedCustomer.outstandingBalance,
+                        });
+                      }
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 text-white hover:bg-emerald-700 rounded-lg text-xs font-semibold transition cursor-pointer"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span>WhatsApp</span>
+                  </button>
+                  {hasFeature('customer.statement_print') && (
+                    <button
+                      onClick={() =>
+                        printDocumentElement(
+                          'customer-ledger-statement-print',
+                          'ledger-statement-print-frame',
+                          `Ledger Statement - ${statementData?.customerName || 'Customer'}`
+                        )
+                      }
+                      className="flex items-center gap-1.5 px-3.5 py-1.5 bg-indigo-600 text-white hover:bg-indigo-700 rounded-lg text-xs font-bold shadow transition cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>Print Ledger Statement</span>
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setShowStatementModal(false)}
+                    className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Filter controls: Presets (Lifetime default) + Branch Dropdown + Dates */}
+              <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-bold uppercase text-slate-500 mr-1">Period:</span>
+                  {(
+                    [
+                      { id: 'today', label: 'Today' },
+                      { id: 'week', label: 'Week' },
+                      { id: 'month', label: 'Monthly' },
+                      { id: 'year', label: 'Year' },
+                      { id: 'lifetime', label: 'Lifetime' },
+                    ] as const
+                  ).map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        setStatementPreset(p.id);
+                        const range = computeDatePresetRange(p.id);
+                        setStatementStartDate(range.start);
+                        setStatementEndDate(range.end);
+                        fetchStatement(selectedCustomer.id, statementBranchId, range.start, range.end, range.isLifetime);
+                      }}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                        statementPreset === p.id
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
                   ))}
-                </select>
-              </div>
+                </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Start Date</label>
-                <input
-                  type="date"
-                  value={statementStartDate}
-                  onChange={(e) => {
-                    setStatementStartDate(e.target.value);
-                    fetchStatement(selectedCustomer.id, statementCompanyId, e.target.value, statementEndDate);
-                  }}
-                  className="w-full p-2 border border-slate-300 rounded text-xs bg-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">End Date</label>
-                <input
-                  type="date"
-                  value={statementEndDate}
-                  onChange={(e) => {
-                    setStatementEndDate(e.target.value);
-                    fetchStatement(selectedCustomer.id, statementCompanyId, statementStartDate, e.target.value);
-                  }}
-                  className="w-full p-2 border border-slate-300 rounded text-xs bg-white"
-                />
-              </div>
-            </div>
-
-            {/* Statement printable content */}
-            {statementData && (
-              <div className="border border-slate-200 rounded-xl p-6 space-y-5 bg-white">
-                {/* Header with Company Legal Info */}
-                <div className="flex justify-between items-start pb-4 border-b border-slate-200">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <h2 className="text-xl font-bold text-slate-900">{statementData.companyName}</h2>
-                    {statementData.companyGstin && (
-                      <p className="text-xs font-mono font-semibold text-slate-700 mt-0.5">
-                        GSTIN: {statementData.companyGstin}
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Branch (Shows Company in Details)</label>
+                    <select
+                      value={statementBranchId}
+                      onChange={(e) => {
+                        setStatementBranchId(e.target.value);
+                        fetchStatement(
+                          selectedCustomer.id,
+                          e.target.value,
+                          statementStartDate,
+                          statementEndDate,
+                          statementPreset === 'lifetime'
+                        );
+                      }}
+                      className="w-full p-2 border border-slate-300 rounded-lg text-xs bg-white font-semibold"
+                    >
+                      <option value="">All Branches (All Companies)</option>
+                      {(user?.branches || []).map((b) => (
+                        <option key={b.branchId} value={b.branchId}>
+                          {b.branchCode ? `${b.branchCode} — ` : ''}{b.branchName} ({b.companyName})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">From Date</label>
+                    <input
+                      type="date"
+                      value={statementStartDate}
+                      onChange={(e) => {
+                        setStatementPreset('custom');
+                        setStatementStartDate(e.target.value);
+                        fetchStatement(selectedCustomer.id, statementBranchId, e.target.value, statementEndDate, false);
+                      }}
+                      className="w-full p-2 border border-slate-300 rounded-lg text-xs bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">To Date</label>
+                    <input
+                      type="date"
+                      value={statementEndDate}
+                      onChange={(e) => {
+                        setStatementPreset('custom');
+                        setStatementEndDate(e.target.value);
+                        fetchStatement(selectedCustomer.id, statementBranchId, statementStartDate, e.target.value, false);
+                      }}
+                      className="w-full p-2 border border-slate-300 rounded-lg text-xs bg-white"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Distinct Printable Ledger Statement Sheet */}
+              {statementLoading ? (
+                <div className="p-10 text-center text-xs text-slate-500 border border-slate-200 rounded-xl">
+                  Generating ledger statement...
+                </div>
+              ) : statementData ? (
+                <div
+                  id="customer-ledger-statement-print"
+                  className="bg-white border border-slate-300 rounded-xl overflow-hidden shadow-xs text-slate-900"
+                >
+                  {/* Accent Top Statement Header (distinct from bill) */}
+                  <div className="bg-slate-900 text-white px-6 py-4 flex justify-between items-start gap-4">
+                    <div>
+                      <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-indigo-300">
+                        Account Ledger Statement
+                      </div>
+                      <h2 className="text-xl font-black tracking-tight mt-0.5">
+                        {statementData.companyName}
+                      </h2>
+                      {statementData.branchName && (
+                        <p className="text-xs font-semibold text-amber-300 mt-0.5">
+                          Branch: {statementData.branchCode ? `${statementData.branchCode} · ` : ''}{statementData.branchName}
+                        </p>
+                      )}
+                      {statementData.companyGstin && (
+                        <p className="text-[11px] font-mono text-slate-300 mt-0.5">
+                          GSTIN: {statementData.companyGstin}
+                        </p>
+                      )}
+                      <p className="text-[11px] text-slate-300 max-w-md mt-0.5">
+                        {statementData.branchAddress || statementData.companyAddress}
                       </p>
-                    )}
-                    <p className="text-xs text-slate-500 max-w-sm mt-0.5">
-                      {statementData.companyAddress}
-                    </p>
-                    <p className="text-xs text-slate-500">Phone: {statementData.companyPhone}</p>
+                      {(statementData.branchPhone || statementData.companyPhone) && (
+                        <p className="text-[11px] text-slate-300">
+                          Ph: {statementData.branchPhone || statementData.companyPhone}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <span className="inline-block px-3 py-1 bg-indigo-500/20 border border-indigo-400/50 text-indigo-100 rounded-md text-[11px] font-bold uppercase tracking-wider">
+                        {statementData.isLifetime ? 'Lifetime Statement' : 'Period Statement'}
+                      </span>
+                      <p className="text-[11px] text-slate-300 mt-2">
+                        From: <strong className="text-white">{new Date(statementData.startDate).toLocaleDateString('en-IN')}</strong>
+                      </p>
+                      <p className="text-[11px] text-slate-300">
+                        To: <strong className="text-white">{new Date(statementData.endDate).toLocaleDateString('en-IN')}</strong>
+                      </p>
+                      <p className="text-[10px] text-slate-400 mt-1">
+                        Generated: {new Date().toLocaleDateString('en-IN')}
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="text-right">
-                    <span className="px-3 py-1 bg-indigo-50 text-indigo-700 rounded-full text-xs font-bold uppercase tracking-wider">
-                      Khata Statement
-                    </span>
-                    <p className="text-xs text-slate-500 mt-2">
-                      Period: {new Date(statementData.startDate).toLocaleDateString()} to{' '}
-                      {new Date(statementData.endDate).toLocaleDateString()}
-                    </p>
+                  <div className="p-5 space-y-4">
+                    {/* Customer & Account Summary Band */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-indigo-50/50 border border-indigo-100 rounded-lg p-3.5 text-xs">
+                      <div>
+                        <span className="text-[10px] text-indigo-600 uppercase font-bold tracking-wider">Statement For</span>
+                        <p className="text-sm font-extrabold text-slate-900 mt-0.5">{statementData.customerName}</p>
+                        <p className="text-slate-600">Phone: {statementData.customerPhone || '—'}</p>
+                        {statementData.customerAddress && (
+                          <p className="text-slate-600 text-[11px] mt-0.5">{statementData.customerAddress}</p>
+                        )}
+                        {statementData.customerGstin && (
+                          <p className="font-mono text-slate-700 font-semibold mt-0.5">GSTIN: {statementData.customerGstin}</p>
+                        )}
+                      </div>
+                      <div className="sm:text-right flex flex-col justify-between">
+                        <div>
+                          <span className="text-[10px] text-indigo-600 uppercase font-bold tracking-wider">Account Code</span>
+                          <p className="text-sm font-black font-mono text-slate-900 mt-0.5">{statementData.customerCode}</p>
+                        </div>
+                        <div className="mt-2">
+                          <span className="text-[10px] text-slate-500 uppercase font-bold">Net Amount Payable</span>
+                          <p className={`text-lg font-black font-mono ${payableAmt > 0 ? 'text-rose-700' : 'text-emerald-700'}`}>
+                            ₹{Number(statementData.closingBalance || 0).toFixed(2)}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Statement KPI Strip */}
+                    <div className="grid grid-cols-4 border border-slate-200 rounded-lg divide-x divide-slate-200 text-center text-xs bg-slate-50/70">
+                      <div className="py-2.5 px-2">
+                        <span className="text-[10px] text-slate-500 uppercase font-bold block">Opening Bal</span>
+                        <span className="text-sm font-bold font-mono text-slate-800">
+                          ₹{Number(statementData.openingBalance || 0).toFixed(2)}
+                        </span>
+                      </div>
+                      <div className="py-2.5 px-2">
+                        <span className="text-[10px] text-slate-500 uppercase font-bold block">Total Billed (+)</span>
+                        <span className="text-sm font-bold font-mono text-rose-600">
+                          ₹{Number(statementData.totalDebits || 0).toFixed(2)}
+                        </span>
+                      </div>
+                      <div className="py-2.5 px-2">
+                        <span className="text-[10px] text-slate-500 uppercase font-bold block">Total Received (-)</span>
+                        <span className="text-sm font-bold font-mono text-emerald-600">
+                          ₹{Number(statementData.totalCredits || 0).toFixed(2)}
+                        </span>
+                      </div>
+                      <div className="py-2.5 px-2 bg-indigo-50/70">
+                        <span className="text-[10px] text-indigo-700 uppercase font-bold block">Closing Due</span>
+                        <span className="text-sm font-black font-mono text-indigo-900">
+                          ₹{Number(statementData.closingBalance || 0).toFixed(2)}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Entries Table with Actual Invoice Date + Payment Method + Branch */}
+                    <table className="w-full text-[11px] text-left border border-slate-200 border-collapse">
+                      <thead className="bg-slate-800 text-white uppercase text-[10px]">
+                        <tr>
+                          <th className="py-2 px-2.5 border-r border-slate-700">Invoice / Date</th>
+                          <th className="py-2 px-2.5 border-r border-slate-700">Ref #</th>
+                          <th className="py-2 px-2.5 border-r border-slate-700">Branch</th>
+                          <th className="py-2 px-2.5 border-r border-slate-700">Particulars &amp; Mode</th>
+                          <th className="py-2 px-2.5 border-r border-slate-700 text-right">Debit (₹)</th>
+                          <th className="py-2 px-2.5 border-r border-slate-700 text-right">Credit (₹)</th>
+                          <th className="py-2 px-2.5 text-right">Balance (₹)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {statementData.entries.length === 0 ? (
+                          <tr>
+                            <td colSpan={7} className="py-6 text-center text-slate-400">
+                              No transactions found for the selected branch and period.
+                            </td>
+                          </tr>
+                        ) : (
+                          statementData.entries.map((entry: any, idx: number) => (
+                            <tr key={idx} className={idx % 2 === 1 ? 'bg-slate-50/60' : 'bg-white'}>
+                              <td className="py-1.5 px-2.5 border-r border-slate-200 whitespace-nowrap font-medium">
+                                {new Date(entry.invoiceDate || entry.date).toLocaleDateString('en-IN')}
+                              </td>
+                              <td className="py-1.5 px-2.5 border-r border-slate-200 font-mono font-semibold text-slate-900 whitespace-nowrap">
+                                {entry.referenceNumber}
+                              </td>
+                              <td className="py-1.5 px-2.5 border-r border-slate-200 text-slate-600 text-[10px]">
+                                <div>{entry.branchName || '—'}</div>
+                                {entry.companyName && !statementData.branchName && (
+                                  <div className="text-[9px] text-slate-400">{entry.companyName}</div>
+                                )}
+                              </td>
+                              <td className="py-1.5 px-2.5 border-r border-slate-200">
+                                <span className="font-semibold text-slate-800">{entry.transactionType}</span>
+                                {entry.paymentMethodName && (
+                                  <span className="ml-1.5 px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[9px] font-bold">
+                                    {entry.paymentMethodName}
+                                  </span>
+                                )}
+                                <div className="text-[10px] text-slate-500">{entry.description}</div>
+                              </td>
+                              <td className="py-1.5 px-2.5 border-r border-slate-200 text-right font-mono text-rose-600 font-semibold whitespace-nowrap">
+                                {entry.debit > 0 ? `₹${Number(entry.debit).toFixed(2)}` : '—'}
+                              </td>
+                              <td className="py-1.5 px-2.5 border-r border-slate-200 text-right font-mono text-emerald-600 font-semibold whitespace-nowrap">
+                                {entry.credit > 0 ? `₹${Number(entry.credit).toFixed(2)}` : '—'}
+                              </td>
+                              <td className="py-1.5 px-2.5 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
+                                ₹{Number(entry.runningBalance).toFixed(2)}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+
+                    {/* Payment Method + Bank Details + UPI QR Code Block */}
+                    <div className="avoid-break border border-slate-300 rounded-lg p-3.5 bg-slate-50/60 flex flex-col sm:flex-row items-center justify-between gap-4">
+                      <div className="w-full">
+                        <div className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-800 border-b border-slate-300 pb-1 mb-1.5">
+                          Payment Methods &amp; Bank Transfer Details
+                        </div>
+                        <table className="text-[10.5px] leading-[1.45] w-full text-slate-800">
+                          <tbody>
+                            <tr>
+                              <td className="font-semibold pr-3 text-slate-500 w-28">Accepted Modes</td>
+                              <td className="font-bold text-slate-900">Cash · UPI / G-Pay · Bank Transfer (NEFT / IMPS) · Card / Cheque</td>
+                            </tr>
+                            <tr>
+                              <td className="font-semibold pr-3 text-slate-500">Bank Name</td>
+                              <td className="font-semibold">{OFFICIAL_BANK_DETAILS.bankName}</td>
+                            </tr>
+                            <tr>
+                              <td className="font-semibold pr-3 text-slate-500">Branch / IFSC</td>
+                              <td className="font-mono font-bold">
+                                {OFFICIAL_BANK_DETAILS.branch} · {OFFICIAL_BANK_DETAILS.ifsc}
+                              </td>
+                            </tr>
+                            <tr>
+                              <td className="font-semibold pr-3 text-slate-500">Account Number</td>
+                              <td className="font-mono font-bold">{OFFICIAL_BANK_DETAILS.accountNumber}</td>
+                            </tr>
+                            <tr>
+                              <td className="font-semibold pr-3 text-slate-500">UPI ID / G-Pay</td>
+                              <td className="font-mono font-bold text-indigo-800">
+                                {activeUpiId} &nbsp;|&nbsp; G-Pay: {activeGpayNo}
+                              </td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+
+                      <div className="flex flex-col items-center shrink-0 bg-white border border-slate-300 rounded-lg p-2.5">
+                        <UpiQrSvg uri={upiUri} size={88} />
+                        <div className="text-[9.5px] font-extrabold text-slate-900 mt-1">
+                          Scan &amp; Pay via UPI
+                        </div>
+                        <div className="text-[10px] font-mono font-bold text-indigo-700">
+                          {payableAmt > 0 ? `₹${payableAmt.toFixed(2)}` : 'Enter Amount'}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Distinct Statement Footer */}
+                    <div className="avoid-break flex items-end justify-between pt-2 text-[10px] text-slate-500 border-t border-slate-200">
+                      <p>
+                        This is a computer-generated account ledger statement (not a tax invoice). Please notify us within 7 days for any discrepancy.
+                      </p>
+                      <div className="text-right shrink-0 pl-4">
+                        <div className="h-8" />
+                        <div className="font-bold text-slate-800 border-t border-slate-400 pt-1 px-4">
+                          Authorized Signatory
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
-
-                {/* Customer Info */}
-                <div className="bg-slate-50 p-4 rounded-lg flex justify-between items-center text-xs">
-                  <div>
-                    <span className="text-slate-400 uppercase font-semibold">Billed To</span>
-                    <p className="text-sm font-bold text-slate-900">{statementData.customerName}</p>
-                    <p className="text-slate-600">Phone: {statementData.customerPhone}</p>
-                    {statementData.customerGstin && (
-                      <p className="font-mono text-slate-600">GST: {statementData.customerGstin}</p>
-                    )}
-                  </div>
-                  <div className="text-right">
-                    <span className="text-slate-400 uppercase font-semibold">Account Code</span>
-                    <p className="text-sm font-bold font-mono text-slate-900">{statementData.customerCode}</p>
-                  </div>
+              ) : (
+                <div className="p-10 text-center text-xs text-slate-400 border border-slate-200 rounded-xl">
+                  Unable to load statement data.
                 </div>
-
-                {/* Statement Summary KPI */}
-                <div className="grid grid-cols-4 gap-2 text-center text-xs py-2 border-y border-slate-200">
-                  <div>
-                    <span className="text-slate-400 uppercase">Opening Balance</span>
-                    <p className="text-sm font-bold font-mono text-slate-800">
-                      ₹{statementData.openingBalance.toFixed(2)}
-                    </p>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 uppercase">Total Invoiced (+)</span>
-                    <p className="text-sm font-bold font-mono text-rose-600">
-                      ₹{statementData.totalDebits.toFixed(2)}
-                    </p>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 uppercase">Total Paid (-)</span>
-                    <p className="text-sm font-bold font-mono text-emerald-600">
-                      ₹{statementData.totalCredits.toFixed(2)}
-                    </p>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 uppercase">Closing Balance Due</span>
-                    <p className="text-sm font-bold font-mono text-indigo-700">
-                      ₹{statementData.closingBalance.toFixed(2)}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Entries table */}
-                <table className="w-full text-xs text-left border-collapse">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase">
-                    <tr>
-                      <th className="py-2 px-3">Date</th>
-                      <th className="py-2 px-3">Ref #</th>
-                      <th className="py-2 px-3">Transaction</th>
-                      <th className="py-2 px-3">Description</th>
-                      <th className="py-2 px-3 text-right">Debit (₹)</th>
-                      <th className="py-2 px-3 text-right">Credit (₹)</th>
-                      <th className="py-2 px-3 text-right">Balance</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {statementData.entries.map((entry: any, idx: number) => (
-                      <tr key={idx}>
-                        <td className="py-2 px-3 text-slate-500">
-                          {new Date(entry.date).toLocaleDateString()}
-                        </td>
-                        <td className="py-2 px-3 font-mono font-medium">{entry.referenceNumber}</td>
-                        <td className="py-2 px-3 text-slate-700">{entry.transactionType}</td>
-                        <td className="py-2 px-3 text-slate-500 max-w-xs truncate">{entry.description}</td>
-                        <td className="py-2 px-3 text-right font-mono text-rose-600">
-                          {entry.debit > 0 ? `₹${entry.debit.toFixed(2)}` : '—'}
-                        </td>
-                        <td className="py-2 px-3 text-right font-mono text-emerald-600">
-                          {entry.credit > 0 ? `₹${entry.credit.toFixed(2)}` : '—'}
-                        </td>
-                        <td className="py-2 px-3 text-right font-mono font-bold">
-                          ₹{entry.runningBalance.toFixed(2)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ============================================================== */}
       {/* MODAL 4: CREDIT CONFIGURATION                                  */}

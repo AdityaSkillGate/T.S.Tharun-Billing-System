@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useFeatures } from '../../context/FeatureConfigContext';
 import api from '../../api/client';
 import { StockTransfersView } from './StockTransfersView';
 import QuantityStepper from '../../components/QuantityStepper';
+import { BulkStockPriceModal } from '../../components/BulkStockPriceModal';
+import { SortableTh, TableToolbar, useTableSort } from '../../components/TableControls';
 import {
   Boxes,
   History,
@@ -33,6 +36,7 @@ interface BranchStock {
   productId?: string;
   productVariantId: string;
   productName: string;
+  aliasName?: string;
   productCode?: string;
   variantName: string;
   sku: string;
@@ -70,6 +74,7 @@ interface BranchStockItem {
 interface ConsolidatedProductStock {
   productId: string;
   productName: string;
+  aliasName?: string;
   productCode: string;
   categoryName: string;
   brandName: string;
@@ -186,6 +191,7 @@ interface StockCount {
 
 export const InventoryPage: React.FC = () => {
   const { selectedBranchId, setSelectedBranchId, user } = useAuth();
+  const { hasFeature } = useFeatures();
   const effectiveBranchId = selectedBranchId || (user?.branches && user.branches.length === 1 ? user.branches[0].branchId : '');
 
   // Tabs: 'consolidated' | 'levels' | 'ledger' | 'adjustments' | 'transfers' | 'counts'
@@ -203,6 +209,12 @@ export const InventoryPage: React.FC = () => {
   const [adjustments, setAdjustments] = useState<StockAdjustment[]>([]);
   const [counts, setCounts] = useState<StockCount[]>([]);
   const [summary, setSummary] = useState<InventorySummary | null>(null);
+  const [showBulkModal, setShowBulkModal] = useState<boolean>(false);
+
+  const consolidatedTable = useTableSort(consolidatedStock);
+  const branchStockTable = useTableSort(stocks);
+  const ledgerTable = useTableSort(ledger);
+  const adjTable = useTableSort(adjustments);
 
   // Modals
   const [showAdjModal, setShowAdjModal] = useState<boolean>(false);
@@ -223,6 +235,8 @@ export const InventoryPage: React.FC = () => {
   const [adjError, setAdjError] = useState<string>('');
   const [adjSubmitting, setAdjSubmitting] = useState<boolean>(false);
   const [adjProductSearch, setAdjProductSearch] = useState<string>('');
+  const [adjBrandFilter, setAdjBrandFilter] = useState<string>('');
+  const [adjCategoryFilter, setAdjCategoryFilter] = useState<string>('');
   const [adjPickerOpen, setAdjPickerOpen] = useState<boolean>(false);
 
   // Form states for Transfer & Count
@@ -337,6 +351,8 @@ export const InventoryPage: React.FC = () => {
     setAdjBranchId(branchId || effectiveBranchId || user?.branches?.[0]?.branchId || '');
     setSelectedVariantId(variantId || '');
     setAdjProductSearch('');
+    setAdjBrandFilter('');
+    setAdjCategoryFilter('');
     setAdjPickerOpen(!variantId);
     setAdjType(1);
     setAdjReason(7);
@@ -363,19 +379,48 @@ export const InventoryPage: React.FC = () => {
     [consolidatedStock, selectedVariantId]
   );
 
+  const adjBrandOptions = React.useMemo(() => {
+    const set = new Set<string>();
+    consolidatedStock.forEach((s) => {
+      if (s.brandName) set.add(s.brandName);
+    });
+    return Array.from(set).sort();
+  }, [consolidatedStock]);
+
+  const adjCategoryOptions = React.useMemo(() => {
+    const set = new Set<string>();
+    consolidatedStock.forEach((s) => {
+      if (s.categoryName) set.add(s.categoryName);
+    });
+    return Array.from(set).sort();
+  }, [consolidatedStock]);
+
   const filteredAdjVariants = React.useMemo(() => {
-    const q = adjProductSearch.trim().toLowerCase();
-    const list = !q
-      ? consolidatedStock
-      : consolidatedStock.filter((s) =>
-          s.productName.toLowerCase().includes(q) ||
-          s.variantName.toLowerCase().includes(q) ||
-          s.sku.toLowerCase().includes(q) ||
-          s.brandName.toLowerCase().includes(q) ||
-          s.categoryName.toLowerCase().includes(q)
-        );
-    return list.slice(0, 60);
-  }, [consolidatedStock, adjProductSearch]);
+    const tokens = adjProductSearch
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean);
+
+    const list = consolidatedStock.filter((s) => {
+      if (adjBrandFilter && s.brandName !== adjBrandFilter) return false;
+      if (adjCategoryFilter && s.categoryName !== adjCategoryFilter) return false;
+      if (tokens.length === 0) return true;
+      const haystack = [
+        s.productName,
+        s.aliasName || '',
+        s.variantName,
+        s.sku,
+        s.barcode || '',
+        s.brandName,
+        s.categoryName,
+      ]
+        .join(' ')
+        .toLowerCase();
+      return tokens.every((t) => haystack.includes(t));
+    });
+    return list.slice(0, 80);
+  }, [consolidatedStock, adjProductSearch, adjBrandFilter, adjCategoryFilter]);
 
   const selectedAdjGstRate = selectedAdjVariant?.taxRatePercentage ?? 18;
   const computedAdjCatalogSellingPrice = React.useMemo(() => {
@@ -582,12 +627,22 @@ export const InventoryPage: React.FC = () => {
           )}
 
           <button
-            onClick={() => handleOpenAdjustmentModal()}
-            className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg flex items-center space-x-1.5 transition shadow-sm"
+            type="button"
+            onClick={() => setShowBulkModal(true)}
+            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg flex items-center space-x-1.5 transition shadow-sm cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Stock Adjustment</span>
+            <span>Bulk Qty &amp; Price Excel</span>
           </button>
+          {hasFeature('inventory.adjust') && (
+            <button
+              onClick={() => handleOpenAdjustmentModal()}
+              className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-lg flex items-center space-x-1.5 transition shadow-sm"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Stock Adjustment</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -784,16 +839,32 @@ export const InventoryPage: React.FC = () => {
 
           {/* Consolidated Table */}
           <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <TableToolbar
+              sort={consolidatedTable.sort}
+              filterText={consolidatedTable.filterText}
+              onFilterTextChange={consolidatedTable.setFilterText}
+              placeholder="Quick filter consolidated stock..."
+              totalCount={consolidatedStock.length}
+              filteredCount={consolidatedTable.processedRows.length}
+              hasExtraFilters={Boolean(searchTerm || onlyLowStock || onlyOutOfStock || selectedCompanyFilter)}
+              extraClear={() => {
+                setSearchTerm('');
+                setOnlyLowStock(false);
+                setOnlyOutOfStock(false);
+                setSelectedCompanyFilter('');
+              }}
+              onClear={consolidatedTable.clearSortAndFilter}
+            />
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs text-slate-600">
                 <thead className="bg-slate-50 text-slate-700 font-semibold uppercase tracking-wider border-b border-slate-200 text-[10px]">
                   <tr>
-                    <th className="py-3 px-4">Product & Variant</th>
-                    <th className="py-3 px-4">SKU / Code</th>
-                    <th className="py-3 px-4">Category & Brand</th>
+                    <SortableTh label="Product & Variant" sortKey="productName" sort={consolidatedTable.sort} onSort={consolidatedTable.toggleSort} className="py-3 px-4" />
+                    <SortableTh label="SKU / Code" sortKey="sku" sort={consolidatedTable.sort} onSort={consolidatedTable.toggleSort} className="py-3 px-4" />
+                    <SortableTh label="Category & Brand" sortKey="categoryName" sort={consolidatedTable.sort} onSort={consolidatedTable.toggleSort} className="py-3 px-4" />
                     <th className="py-3 px-4 text-center">Branch Stock Distribution (5 Branches)</th>
-                    <th className="py-3 px-4 text-right">Total Available</th>
-                    <th className="py-3 px-4 text-right">Total Value</th>
+                    <SortableTh label="Total Available" sortKey="totalAvailableStock" sort={consolidatedTable.sort} onSort={consolidatedTable.toggleSort} align="right" className="py-3 px-4" />
+                    <SortableTh label="Total Value" sortKey="totalStockValue" sort={consolidatedTable.sort} onSort={consolidatedTable.toggleSort} align="right" className="py-3 px-4" />
                     <th className="py-3 px-4 text-center">Action</th>
                   </tr>
                 </thead>
@@ -804,14 +875,14 @@ export const InventoryPage: React.FC = () => {
                         Loading centralized multi-branch inventory...
                       </td>
                     </tr>
-                  ) : consolidatedStock.length === 0 ? (
+                  ) : consolidatedTable.processedRows.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="py-12 text-center text-slate-400">
                         No product stock records found for the selected scope.
                       </td>
                     </tr>
                   ) : (
-                    consolidatedStock.map((item) => (
+                    consolidatedTable.processedRows.map((item) => (
                       <tr key={item.productVariantId} className="hover:bg-slate-50 transition">
                         <td className="py-3 px-4 font-medium text-slate-900">
                           <div>{item.productName}</div>
@@ -934,18 +1005,27 @@ export const InventoryPage: React.FC = () => {
               </div>
 
               <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <TableToolbar
+                  sort={branchStockTable.sort}
+                  filterText={branchStockTable.filterText}
+                  onFilterTextChange={branchStockTable.setFilterText}
+                  placeholder="Quick filter branch stock..."
+                  totalCount={stocks.length}
+                  filteredCount={branchStockTable.processedRows.length}
+                  onClear={branchStockTable.clearSortAndFilter}
+                />
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs text-slate-600">
                     <thead className="bg-slate-50 text-slate-700 font-semibold uppercase tracking-wider border-b border-slate-200 text-[10px]">
                       <tr>
-                        <th className="py-3 px-4">Product / Variant</th>
-                        <th className="py-3 px-4">SKU / Barcode</th>
-                        <th className="py-3 px-4">Category & Brand</th>
-                        <th className="py-3 px-4 text-right">Current Stock</th>
-                        <th className="py-3 px-4 text-right">Available Stock</th>
-                        <th className="py-3 px-4 text-right">Min Level</th>
-                        <th className="py-3 px-4 text-right">Stock Value</th>
-                        <th className="py-3 px-4 text-center">Status</th>
+                        <SortableTh label="Product / Variant" sortKey="productName" sort={branchStockTable.sort} onSort={branchStockTable.toggleSort} className="py-3 px-4" />
+                        <SortableTh label="SKU / Barcode" sortKey="sku" sort={branchStockTable.sort} onSort={branchStockTable.toggleSort} className="py-3 px-4" />
+                        <SortableTh label="Category & Brand" sortKey="categoryName" sort={branchStockTable.sort} onSort={branchStockTable.toggleSort} className="py-3 px-4" />
+                        <SortableTh label="Current Stock" sortKey="currentStock" sort={branchStockTable.sort} onSort={branchStockTable.toggleSort} align="right" className="py-3 px-4" />
+                        <SortableTh label="Available Stock" sortKey="availableStock" sort={branchStockTable.sort} onSort={branchStockTable.toggleSort} align="right" className="py-3 px-4" />
+                        <SortableTh label="Min Level" sortKey="minStockLevel" sort={branchStockTable.sort} onSort={branchStockTable.toggleSort} align="right" className="py-3 px-4" />
+                        <SortableTh label="Stock Value" sortKey="stockValue" sort={branchStockTable.sort} onSort={branchStockTable.toggleSort} align="right" className="py-3 px-4" />
+                        <SortableTh label="Status" sortKey="status" sort={branchStockTable.sort} onSort={branchStockTable.toggleSort} align="center" className="py-3 px-4" />
                         <th className="py-3 px-4 text-right">Action</th>
                       </tr>
                     </thead>
@@ -956,14 +1036,14 @@ export const InventoryPage: React.FC = () => {
                             Loading branch stock data...
                           </td>
                         </tr>
-                      ) : stocks.length === 0 ? (
+                      ) : branchStockTable.processedRows.length === 0 ? (
                         <tr>
                           <td colSpan={9} className="py-8 text-center text-slate-400">
                             No stock records found for this branch.
                           </td>
                         </tr>
                       ) : (
-                        stocks.map((item) => (
+                        branchStockTable.processedRows.map((item) => (
                           <tr key={item.id} className="hover:bg-slate-50 transition">
                             <td className="py-3 px-4 font-medium text-slate-900">
                               <div>{item.productName}</div>
@@ -1045,30 +1125,39 @@ export const InventoryPage: React.FC = () => {
             </button>
           </div>
 
+          <TableToolbar
+            sort={ledgerTable.sort}
+            filterText={ledgerTable.filterText}
+            onFilterTextChange={ledgerTable.setFilterText}
+            placeholder="Quick filter stock ledger..."
+            totalCount={ledger.length}
+            filteredCount={ledgerTable.processedRows.length}
+            onClear={ledgerTable.clearSortAndFilter}
+          />
           <div className="overflow-x-auto">
             <table className="w-full text-left text-[11px] text-slate-600">
               <thead className="bg-slate-50 text-slate-700 font-semibold uppercase tracking-wider border-b border-slate-200 text-[10px]">
                 <tr>
-                  <th className="py-2.5 px-2 whitespace-nowrap">Date</th>
-                  <th className="py-2.5 px-2">Branch</th>
-                  <th className="py-2.5 px-2">Product / SKU</th>
-                  <th className="py-2.5 px-2 whitespace-nowrap">Type</th>
-                  <th className="py-2.5 px-2">Source Doc</th>
-                  <th className="py-2.5 px-2 text-right whitespace-nowrap">Before</th>
-                  <th className="py-2.5 px-2 text-right whitespace-nowrap">Change</th>
-                  <th className="py-2.5 px-2 text-right whitespace-nowrap">After</th>
-                  <th className="py-2.5 px-2">Notes</th>
+                  <SortableTh label="Date" sortKey="transactionDate" sort={ledgerTable.sort} onSort={ledgerTable.toggleSort} className="py-2.5 px-2 whitespace-nowrap" />
+                  <SortableTh label="Branch" sortKey="branchName" sort={ledgerTable.sort} onSort={ledgerTable.toggleSort} className="py-2.5 px-2" />
+                  <SortableTh label="Product / SKU" sortKey="productName" sort={ledgerTable.sort} onSort={ledgerTable.toggleSort} className="py-2.5 px-2" />
+                  <SortableTh label="Type" sortKey="transactionTypeName" sort={ledgerTable.sort} onSort={ledgerTable.toggleSort} className="py-2.5 px-2 whitespace-nowrap" />
+                  <SortableTh label="Source Doc" sortKey="sourceDocumentNumber" sort={ledgerTable.sort} onSort={ledgerTable.toggleSort} className="py-2.5 px-2" />
+                  <SortableTh label="Before" sortKey="quantityBefore" sort={ledgerTable.sort} onSort={ledgerTable.toggleSort} align="right" className="py-2.5 px-2 whitespace-nowrap" />
+                  <SortableTh label="Change" sortKey="quantityIn" sort={ledgerTable.sort} onSort={ledgerTable.toggleSort} align="right" className="py-2.5 px-2 whitespace-nowrap" />
+                  <SortableTh label="After" sortKey="balanceAfter" sort={ledgerTable.sort} onSort={ledgerTable.toggleSort} align="right" className="py-2.5 px-2 whitespace-nowrap" />
+                  <SortableTh label="Notes" sortKey="notes" sort={ledgerTable.sort} onSort={ledgerTable.toggleSort} className="py-2.5 px-2" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {ledger.length === 0 ? (
+                {ledgerTable.processedRows.length === 0 ? (
                   <tr>
                     <td colSpan={9} className="py-12 text-center text-slate-400">
                       No stock ledger transactions recorded yet.
                     </td>
                   </tr>
                 ) : (
-                  ledger.map((tx) => (
+                  ledgerTable.processedRows.map((tx) => (
                     <tr key={tx.id} className="hover:bg-slate-50 transition">
                       <td className="py-2 px-2 text-[10px] text-slate-500 whitespace-nowrap">
                         <div>{new Date(tx.transactionDate).toLocaleDateString('en-IN')}</div>
@@ -1135,27 +1224,36 @@ export const InventoryPage: React.FC = () => {
               </button>
             </div>
 
+            <TableToolbar
+              sort={adjTable.sort}
+              filterText={adjTable.filterText}
+              onFilterTextChange={adjTable.setFilterText}
+              placeholder="Quick filter adjustments..."
+              totalCount={adjustments.length}
+              filteredCount={adjTable.processedRows.length}
+              onClear={adjTable.clearSortAndFilter}
+            />
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs text-slate-600">
                 <thead className="bg-slate-50 text-slate-700 font-semibold uppercase tracking-wider border-b border-slate-200 text-[10px]">
                   <tr>
-                    <th className="py-3 px-4">Adjustment #</th>
-                    <th className="py-3 px-4">Date</th>
-                    <th className="py-3 px-4">Reason</th>
+                    <SortableTh label="Adjustment #" sortKey="adjustmentNumber" sort={adjTable.sort} onSort={adjTable.toggleSort} className="py-3 px-4" />
+                    <SortableTh label="Date" sortKey="adjustmentDate" sort={adjTable.sort} onSort={adjTable.toggleSort} className="py-3 px-4" />
+                    <SortableTh label="Reason" sortKey="reasonName" sort={adjTable.sort} onSort={adjTable.toggleSort} className="py-3 px-4" />
                     <th className="py-3 px-4">Items Count</th>
-                    <th className="py-3 px-4">Notes</th>
+                    <SortableTh label="Notes" sortKey="notes" sort={adjTable.sort} onSort={adjTable.toggleSort} className="py-3 px-4" />
                     <th className="py-3 px-4 text-center">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {adjustments.length === 0 ? (
+                  {adjTable.processedRows.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-8 text-center text-slate-400">
                         No adjustments recorded.
                       </td>
                     </tr>
                   ) : (
-                    adjustments.map((a) => (
+                    adjTable.processedRows.map((a) => (
                       <tr key={a.id} className="hover:bg-slate-50 transition">
                         <td className="py-3 px-4 font-mono font-bold text-indigo-600">{a.adjustmentNumber}</td>
                         <td className="py-3 px-4 text-slate-500">
@@ -1480,14 +1578,24 @@ export const InventoryPage: React.FC = () => {
                     <div className="min-w-0 pr-2">
                       <div className="font-bold text-slate-900 truncate">
                         {selectedAdjVariant.productName} ({selectedAdjVariant.variantName})
+                        {selectedAdjVariant.aliasName && (
+                          <span className="ml-1.5 text-[10px] font-semibold text-indigo-700 bg-white border border-indigo-200 px-1.5 py-0.5 rounded">
+                            {selectedAdjVariant.aliasName}
+                          </span>
+                        )}
                       </div>
-                      <div className="text-[11px] text-slate-600 flex items-center space-x-2 mt-0.5">
+                      <div className="text-[11px] text-slate-600 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
                         <span className="font-mono font-semibold text-indigo-700">SKU: {selectedAdjVariant.sku}</span>
-                        <span>•</span>
-                        <span>{selectedAdjVariant.brandName}</span>
-                        <span>•</span>
+                        {selectedAdjVariant.categoryName && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 font-bold text-[10px]">
+                            {selectedAdjVariant.categoryName}
+                          </span>
+                        )}
+                        {selectedAdjVariant.brandName && (
+                          <span>• {selectedAdjVariant.brandName}</span>
+                        )}
                         <span>
-                          Branch Stock:{' '}
+                          • Branch Stock:{' '}
                           <strong>
                             {selectedAdjVariant.branchStocks.find((bs) => bs.branchId === adjBranchId)?.availableStock ?? 0}{' '}
                             {selectedAdjVariant.unitName}
@@ -1518,7 +1626,7 @@ export const InventoryPage: React.FC = () => {
                           setAdjProductSearch(e.target.value);
                           setAdjPickerOpen(true);
                         }}
-                        placeholder="Type product name, variant, SKU, or brand..."
+                        placeholder="Search anywhere in name, alias, variant, brand, category, SKU..."
                         className="w-full pl-8 pr-8 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
                       />
                       {adjProductSearch && (
@@ -1530,6 +1638,36 @@ export const InventoryPage: React.FC = () => {
                           <X className="w-3.5 h-3.5" />
                         </button>
                       )}
+                    </div>
+
+                    {/* Brand & Category filters inside Stock Adjustment picker */}
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <select
+                        value={adjCategoryFilter}
+                        onChange={(e) => {
+                          setAdjCategoryFilter(e.target.value);
+                          setAdjPickerOpen(true);
+                        }}
+                        className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-[11px] bg-slate-50 font-medium text-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      >
+                        <option value="">All Categories</option>
+                        {adjCategoryOptions.map((cat) => (
+                          <option key={cat} value={cat}>{cat}</option>
+                        ))}
+                      </select>
+                      <select
+                        value={adjBrandFilter}
+                        onChange={(e) => {
+                          setAdjBrandFilter(e.target.value);
+                          setAdjPickerOpen(true);
+                        }}
+                        className="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-[11px] bg-slate-50 font-medium text-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      >
+                        <option value="">All Brands</option>
+                        {adjBrandOptions.map((br) => (
+                          <option key={br} value={br}>{br}</option>
+                        ))}
+                      </select>
                     </div>
 
                     <div className="border border-slate-200 rounded-lg max-h-48 overflow-y-auto divide-y divide-slate-100 bg-white shadow-sm">
@@ -1555,11 +1693,25 @@ export const InventoryPage: React.FC = () => {
                                 <div className="font-semibold text-slate-900 truncate">
                                   {s.productName}{' '}
                                   <span className="text-slate-500 font-normal">({s.variantName})</span>
+                                  {s.aliasName && (
+                                    <span className="ml-1.5 text-[9px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1 py-0.5 rounded">
+                                      {s.aliasName}
+                                    </span>
+                                  )}
                                 </div>
-                                <div className="text-[10px] text-slate-500 flex items-center space-x-2">
+                                <div className="text-[10px] text-slate-500 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5">
+                                  {s.categoryName && (
+                                    <span className="px-1.5 py-0.2 rounded bg-amber-50 border border-amber-200 text-amber-800 font-bold">
+                                      {s.categoryName}
+                                    </span>
+                                  )}
                                   <span className="font-mono">{s.sku}</span>
-                                  <span>•</span>
-                                  <span>{s.brandName}</span>
+                                  {s.brandName && (
+                                    <>
+                                      <span>•</span>
+                                      <span>{s.brandName}</span>
+                                    </>
+                                  )}
                                   <span>•</span>
                                   <span>Sell ₹{s.sellingPrice}</span>
                                 </div>
@@ -1896,6 +2048,16 @@ export const InventoryPage: React.FC = () => {
             </form>
           </div>
         </div>
+      )}
+      {showBulkModal && (
+        <BulkStockPriceModal
+          onClose={() => setShowBulkModal(false)}
+          onSuccess={() => {
+            loadSummary();
+            loadTabData();
+          }}
+          initialBranchId={effectiveBranchId}
+        />
       )}
     </div>
   );

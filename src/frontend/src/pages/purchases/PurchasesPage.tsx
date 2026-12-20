@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../api/client';
 import QuantityStepper from '../../components/QuantityStepper';
+import { SortableTh, TableToolbar, useTableSort } from '../../components/TableControls';
 import {
   Truck,
   FileText,
@@ -117,6 +118,7 @@ export const PurchasesPage: React.FC = () => {
 
   // Data states
   const [receipts, setReceipts] = useState<PurchaseReceipt[]>([]);
+  const receiptsTable = useTableSort(receipts);
   const [orders, setOrders] = useState<PurchaseOrder[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [returns, setReturns] = useState<SupplierReturn[]>([]);
@@ -445,17 +447,26 @@ export const PurchasesPage: React.FC = () => {
             <span className="text-xs text-slate-500">Every inward receipt automatically increments branch stock</span>
           </div>
 
+          <TableToolbar
+            sort={receiptsTable.sort}
+            filterText={receiptsTable.filterText}
+            onFilterTextChange={receiptsTable.setFilterText}
+            placeholder="Quick filter receipts..."
+            totalCount={receipts.length}
+            filteredCount={receiptsTable.processedRows.length}
+            onClear={receiptsTable.clearSortAndFilter}
+          />
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-600">
               <thead className="bg-slate-50 text-slate-700 font-semibold uppercase tracking-wider border-b border-slate-200 text-[10px]">
                 <tr>
-                  <th className="py-3 px-4">Receipt #</th>
-                  <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4">Supplier</th>
-                  <th className="py-3 px-4">Supplier Invoice #</th>
+                  <SortableTh label="Receipt #" sortKey="receiptNumber" sort={receiptsTable.sort} onSort={receiptsTable.toggleSort} className="py-3 px-4" />
+                  <SortableTh label="Date" sortKey="receiptDate" sort={receiptsTable.sort} onSort={receiptsTable.toggleSort} className="py-3 px-4" />
+                  <SortableTh label="Supplier" sortKey="supplierName" sort={receiptsTable.sort} onSort={receiptsTable.toggleSort} className="py-3 px-4" />
+                  <SortableTh label="Supplier Invoice #" sortKey="supplierInvoiceNumber" sort={receiptsTable.sort} onSort={receiptsTable.toggleSort} className="py-3 px-4" />
                   <th className="py-3 px-4">Items Received</th>
-                  <th className="py-3 px-4 text-right">Total Inward (₹)</th>
-                  <th className="py-3 px-4 text-center">Status</th>
+                  <SortableTh label="Total Inward (₹)" sortKey="grandTotal" sort={receiptsTable.sort} onSort={receiptsTable.toggleSort} align="right" className="py-3 px-4" />
+                  <SortableTh label="Status" sortKey="statusName" sort={receiptsTable.sort} onSort={receiptsTable.toggleSort} align="center" className="py-3 px-4" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -465,14 +476,14 @@ export const PurchasesPage: React.FC = () => {
                       Loading inward receipts...
                     </td>
                   </tr>
-                ) : receipts.length === 0 ? (
+                ) : receiptsTable.processedRows.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-8 text-center text-slate-400">
                       No purchase receipts recorded yet. Click "Goods Inward Receipt" to record your first stock inward.
                     </td>
                   </tr>
                 ) : (
-                  receipts.map((r) => (
+                  receiptsTable.processedRows.map((r) => (
                     <tr key={r.id} className="hover:bg-slate-50 transition">
                       <td className="py-3 px-4 font-mono font-bold text-indigo-600">{r.receiptNumber}</td>
                       <td className="py-3 px-4 text-slate-500">

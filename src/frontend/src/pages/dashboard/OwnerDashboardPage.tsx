@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { StockAlertsModal } from '../../components/StockAlertsModal';
 import DatabaseStorageCard from '../../components/DatabaseStorageCard';
+import { SortableTh, TableToolbar, useTableSort } from '../../components/TableControls';
 import { ViewType } from '../../components/Sidebar';
 
 interface OwnerDashboardPageProps {
@@ -94,6 +95,7 @@ export const OwnerDashboardPage: React.FC<OwnerDashboardPageProps> = ({ onNaviga
   const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date());
   const [alertModalOpen, setAlertModalOpen] = useState<boolean>(false);
   const [alertFilter, setAlertFilter] = useState<'all' | 'outOfStock' | 'lowStock'>('all');
+  const topProductsTable = useTableSort(metrics?.topSellingProducts || []);
 
   const fetchMetrics = async () => {
     setLoading(true);
@@ -709,17 +711,26 @@ export const OwnerDashboardPage: React.FC<OwnerDashboardPageProps> = ({ onNaviga
                 </div>
               ) : (
                 <div className="overflow-x-auto">
+                  <TableToolbar
+                    sort={topProductsTable.sort}
+                    filterText={topProductsTable.filterText}
+                    onFilterTextChange={topProductsTable.setFilterText}
+                    placeholder="Quick filter products..."
+                    totalCount={metrics.topSellingProducts.length}
+                    filteredCount={topProductsTable.processedRows.length}
+                    onClear={topProductsTable.clearSortAndFilter}
+                  />
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="border-b border-slate-200 text-slate-500 uppercase font-semibold">
-                        <th className="pb-2 pr-3">Product</th>
-                        <th className="pb-2 px-3 text-right whitespace-nowrap">Units Sold</th>
-                        <th className="pb-2 px-3 text-right whitespace-nowrap">Revenue</th>
-                        <th className="pb-2 pl-3 text-right whitespace-nowrap">Gross Profit</th>
+                        <SortableTh label="Product" sortKey="productName" sort={topProductsTable.sort} onSort={topProductsTable.toggleSort} className="pb-2 pr-3" />
+                        <SortableTh label="Units Sold" sortKey="unitsSold" sort={topProductsTable.sort} onSort={topProductsTable.toggleSort} align="right" className="pb-2 px-3 whitespace-nowrap" />
+                        <SortableTh label="Revenue" sortKey="totalRevenue" sort={topProductsTable.sort} onSort={topProductsTable.toggleSort} align="right" className="pb-2 px-3 whitespace-nowrap" />
+                        <SortableTh label="Gross Profit" sortKey="grossProfit" sort={topProductsTable.sort} onSort={topProductsTable.toggleSort} align="right" className="pb-2 pl-3 whitespace-nowrap" />
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {metrics.topSellingProducts.map((p) => (
+                      {topProductsTable.processedRows.map((p) => (
                         <tr key={p.productVariantId} className="hover:bg-slate-50">
                           <td className="py-2.5 pr-3">
                             <div className="font-bold text-slate-900">{p.productName}</div>

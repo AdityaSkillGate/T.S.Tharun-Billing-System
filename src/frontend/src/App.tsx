@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { FeatureConfigProvider } from './context/FeatureConfigContext';
 import { KEEP_ALIVE_INTERVAL_MS, pingBackendHealth } from './api/client';
 import { Sidebar, ViewType } from './components/Sidebar';
 import { getDefaultViewForUser, isViewAllowedForUser } from './utils/roleAccess';
@@ -138,7 +139,9 @@ export const App: React.FC = () => {
 
   return (
     <AuthProvider>
-      <MainLayout />
+      <FeatureConfigProvider>
+        <MainLayout />
+      </FeatureConfigProvider>
     </AuthProvider>
   );
 };

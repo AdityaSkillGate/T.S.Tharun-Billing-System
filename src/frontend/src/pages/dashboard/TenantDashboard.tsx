@@ -3,6 +3,7 @@ import api from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import GstinIntegrationDashboardPanel from '../../components/GstinIntegrationDashboardPanel';
 import DatabaseStorageCard from '../../components/DatabaseStorageCard';
+import { FeatureConfigPanel } from '../../components/FeatureConfigPanel';
 import {
   Store,
   Building,
@@ -113,7 +114,7 @@ interface InventorySettingsDto {
 export const TenantDashboard: React.FC = () => {
   const { user } = useAuth();
   const isSuperAdmin = Boolean(user?.isSuperAdmin);
-  const [activeTab, setActiveTab] = useState<'branches' | 'modules' | 'tax' | 'branding' | 'inventory' | 'integrations'>('branches');
+  const [activeTab, setActiveTab] = useState<'branches' | 'configure' | 'modules' | 'tax' | 'branding' | 'inventory' | 'integrations'>('branches');
   const [companies, setCompanies] = useState<CompanyDto[]>([]);
   const [branches, setBranches] = useState<BranchDto[]>([]);
   const [counters, setCounters] = useState<CounterDto[]>([]);
@@ -409,6 +410,18 @@ export const TenantDashboard: React.FC = () => {
         >
           <Building className="w-4 h-4" />
           <span>Branches & Counters</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab('configure')}
+          className={`pb-3 font-semibold flex items-center space-x-2 border-b-2 transition cursor-pointer ${
+            activeTab === 'configure'
+              ? 'border-indigo-600 text-indigo-600'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <ShieldCheck className="w-4 h-4" />
+          <span>Configure</span>
         </button>
 
         {isSuperAdmin && (
@@ -979,6 +992,11 @@ export const TenantDashboard: React.FC = () => {
             </div>
           </form>
         </div>
+      )}
+
+      {/* TAB: Centralized Feature & Access Configuration (Admin & Super Admin) */}
+      {activeTab === 'configure' && (
+        <FeatureConfigPanel branches={branches} />
       )}
 
       {/* TAB 6: Integrations & Database Storage (Developer Super Admin only) */}

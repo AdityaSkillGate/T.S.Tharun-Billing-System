@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import api from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { SortableTh, TableToolbar, useTableSort } from '../../components/TableControls';
 import { ReturnExchangeModal } from '../../components/ReturnExchangeModal';
 import { ReturnExchangeBillModal } from '../../components/ReturnExchangeBillModal';
 import { A4InvoiceModal } from '../../components/A4InvoiceModal';
@@ -20,6 +21,7 @@ export const ReturnsAndExchangesPage: React.FC = () => {
   const { user, selectedBranchId, selectedBranch } = useAuth();
   const [returnsList, setReturnsList] = useState<SalesReturnDto[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
+  const returnsTable = useTableSort(returnsList);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -203,16 +205,30 @@ export const ReturnsAndExchangesPage: React.FC = () => {
 
       {/* Stored Return & Exchange Bills Table */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+        <TableToolbar
+          sort={returnsTable.sort}
+          filterText={returnsTable.filterText}
+          onFilterTextChange={returnsTable.setFilterText}
+          placeholder="Quick filter returns..."
+          totalCount={returnsList.length}
+          filteredCount={returnsTable.processedRows.length}
+          hasExtraFilters={Boolean(searchQuery || settlementFilter !== 'ALL')}
+          extraClear={() => {
+            setSearchQuery('');
+            setSettlementFilter('ALL');
+          }}
+          onClear={returnsTable.clearSortAndFilter}
+        />
         <table className="w-full text-left text-xs text-slate-700">
           <thead className="bg-slate-100 text-slate-700 uppercase text-[10px] font-extrabold tracking-wider border-b border-slate-200">
             <tr>
-              <th className="py-3 px-4">Return Bill #</th>
-              <th className="py-3 px-4">Original Bill #</th>
-              <th className="py-3 px-4">Customer</th>
-              <th className="py-3 px-4">Mode</th>
+              <SortableTh label="Return Bill #" sortKey="returnNumber" sort={returnsTable.sort} onSort={returnsTable.toggleSort} className="py-3 px-4" />
+              <SortableTh label="Original Bill #" sortKey="originalInvoiceNumber" sort={returnsTable.sort} onSort={returnsTable.toggleSort} className="py-3 px-4" />
+              <SortableTh label="Customer" sortKey="customerName" sort={returnsTable.sort} onSort={returnsTable.toggleSort} className="py-3 px-4" />
+              <SortableTh label="Mode" sortKey="settlementTypeName" sort={returnsTable.sort} onSort={returnsTable.toggleSort} className="py-3 px-4" />
               <th className="py-3 px-4">Struck-Out Returned Items</th>
-              <th className="py-3 px-4 text-right">Return Val</th>
-              <th className="py-3 px-4 text-right">Exchange Val</th>
+              <SortableTh label="Return Val" sortKey="totalReturnAmount" sort={returnsTable.sort} onSort={returnsTable.toggleSort} align="right" className="py-3 px-4" />
+              <SortableTh label="Exchange Val" sortKey="totalExchangeAmount" sort={returnsTable.sort} onSort={returnsTable.toggleSort} align="right" className="py-3 px-4" />
               <th className="py-3 px-4">Payment Type &amp; Details</th>
               <th className="py-3 px-4 text-right">Actions</th>
             </tr>
@@ -224,14 +240,14 @@ export const ReturnsAndExchangesPage: React.FC = () => {
                   Loading return &amp; exchange records...
                 </td>
               </tr>
-            ) : returnsList.length === 0 ? (
+            ) : returnsTable.processedRows.length === 0 ? (
               <tr>
                 <td colSpan={9} className="py-12 text-center text-slate-400">
                   No sales return or exchange records match your filters. Click <strong>New Return / Exchange</strong> above to process one.
                 </td>
               </tr>
             ) : (
-              returnsList.map((r) => (
+              returnsTable.processedRows.map((r) => (
                 <tr key={r.id} className="hover:bg-slate-50/80 align-top">
                   <td className="py-3 px-4">
                     <div className="font-mono font-bold text-rose-700">{r.returnNumber}</div>

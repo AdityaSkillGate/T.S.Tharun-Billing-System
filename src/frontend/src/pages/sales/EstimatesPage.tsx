@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import api from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { useFeatures } from '../../context/FeatureConfigContext';
+import { SortableTh, TableToolbar, useTableSort } from '../../components/TableControls';
 import {
   FileText,
   Plus,
@@ -67,7 +69,9 @@ export const EstimatesPage: React.FC<{ onNavigateToReports?: () => void }> = ({
   onNavigateToReports,
 }) => {
   const { user, selectedBranchId, selectedBranch } = useAuth();
+  const { hasFeature } = useFeatures();
   const [data, setData] = useState<EstimatePagedResponseDto | null>(null);
+  const estimateTable = useTableSort(data?.items || []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -643,16 +647,34 @@ export const EstimatesPage: React.FC<{ onNavigateToReports?: () => void }> = ({
 
       {/* Estimates Table */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <TableToolbar
+          sort={estimateTable.sort}
+          filterText={estimateTable.filterText}
+          onFilterTextChange={estimateTable.setFilterText}
+          placeholder="Quick filter estimates..."
+          totalCount={data?.items?.length || 0}
+          filteredCount={estimateTable.processedRows.length}
+          hasExtraFilters={Boolean(search || statusFilter || fromDate || toDate || financialYear)}
+          extraClear={() => {
+            setSearch('');
+            setStatusFilter('');
+            setFromDate('');
+            setToDate('');
+            setFinancialYear('');
+            setPage(1);
+          }}
+          onClear={estimateTable.clearSortAndFilter}
+        />
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px]">
               <tr>
-                <th className="py-3 px-4 text-left">Estimate # & Date</th>
-                <th className="py-3 px-4 text-left">Company / Branch</th>
-                <th className="py-3 px-4 text-left">Customer</th>
-                <th className="py-3 px-4 text-left">Valid Until</th>
-                <th className="py-3 px-4 text-right">Tax / Quoted Total</th>
-                <th className="py-3 px-4 text-center">Status</th>
+                <SortableTh label="Estimate # & Date" sortKey="estimateNumber" sort={estimateTable.sort} onSort={estimateTable.toggleSort} className="py-3 px-4" />
+                <SortableTh label="Company / Branch" sortKey="branchName" sort={estimateTable.sort} onSort={estimateTable.toggleSort} className="py-3 px-4" />
+                <SortableTh label="Customer" sortKey="customerName" sort={estimateTable.sort} onSort={estimateTable.toggleSort} className="py-3 px-4" />
+                <SortableTh label="Valid Until" sortKey="validUntil" sort={estimateTable.sort} onSort={estimateTable.toggleSort} className="py-3 px-4" />
+                <SortableTh label="Tax / Quoted Total" sortKey="grandTotal" sort={estimateTable.sort} onSort={estimateTable.toggleSort} align="right" className="py-3 px-4" />
+                <SortableTh label="Status" sortKey="status" sort={estimateTable.sort} onSort={estimateTable.toggleSort} align="center" className="py-3 px-4" />
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
@@ -663,23 +685,24 @@ export const EstimatesPage: React.FC<{ onNavigateToReports?: () => void }> = ({
                     Loading estimates...
                   </td>
                 </tr>
-              ) : !data || data.items.length === 0 ? (
+              ) : estimateTable.processedRows.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-slate-400">
                     No estimates match the current filters.
                   </td>
                 </tr>
               ) : (
-                data.items.map((est) => {
+                estimateTable.processedRows.map((est) => {
                   const badge = getEstimateStatusBadge(est.status, est.isExpired);
-                  const canEdit = est.status === ESTIMATE_STATUS.Draft;
+                  const canEdit = est.status === ESTIMATE_STATUS.Draft && hasFeature('estimate.edit');
                   const canSend = est.status === ESTIMATE_STATUS.Draft;
                   const canAcceptOrReject = est.status === ESTIMATE_STATUS.Draft || est.status === ESTIMATE_STATUS.Sent;
                   const canExpire =
                     est.status === ESTIMATE_STATUS.Draft ||
                     est.status === ESTIMATE_STATUS.Sent ||
                     est.status === ESTIMATE_STATUS.Accepted;
-                  const canConvert = est.status === ESTIMATE_STATUS.Accepted;
+                  const canConvert = est.status === ESTIMATE_STATUS.Accepted && hasFeature('estimate.convert');
+                  const canDelete = est.status !== ESTIMATE_STATUS.Converted && !est.convertedSaleId && hasFeature('estimate.delete');
 
                   return (
                     <tr key={est.id} className="hover:bg-slate-50/80 transition-colors">
@@ -792,6 +815,29 @@ export const EstimatesPage: React.FC<{ onNavigateToReports?: () => void }> = ({
                             >
                               <ArrowRightCircle className="w-3.5 h-3.5" />
                               <span>Convert</span>
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              onClick={async () => {
+                                if (
+                                  !window.confirm(
+                                    `Delete estimate ${est.estimateNumber}?\n\nEstimates do not deduct store stock. Once deleted, it will not appear anywhere in the system.`
+                                  )
+                                ) {
+                                  return;
+                                }
+                                try {
+                                  await api.delete(`/estimates/${est.id}`);
+                                  fetchEstimates();
+                                } catch (err: any) {
+                                  alert(err.response?.data?.message || 'Failed to delete estimate.');
+                                }
+                              }}
+                              title="Delete Estimate / Quotation"
+                              className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
                             </button>
                           )}
                         </div>

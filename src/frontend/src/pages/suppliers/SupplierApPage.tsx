@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../api/client';
+import { SortableTh, TableToolbar, useTableSort } from '../../components/TableControls';
 import {
   Truck,
   CreditCard,
@@ -192,6 +193,7 @@ export const SupplierApPage: React.FC = () => {
   const [dashboard, setDashboard] = useState<ApDashboard | null>(null);
   const [rawSuppliers, setRawSuppliers] = useState<any[]>([]);
   const [supplierSummaries, setSupplierSummaries] = useState<SupplierSummary[]>([]);
+  const supplierTable = useTableSort(supplierSummaries);
   const [invoices, setInvoices] = useState<SupplierInvoice[]>([]);
   const [payments, setPayments] = useState<SupplierPayment[]>([]);
   const [agingReport, setAgingReport] = useState<AgingReport | null>(null);
@@ -799,22 +801,31 @@ export const SupplierApPage: React.FC = () => {
         {/* Tab 1: Supplier Accounts */}
         {activeTab === 'accounts' && (
           <div className="overflow-x-auto">
+            <TableToolbar
+              sort={supplierTable.sort}
+              filterText={supplierTable.filterText}
+              onFilterTextChange={supplierTable.setFilterText}
+              placeholder="Quick filter suppliers..."
+              totalCount={supplierSummaries.length}
+              filteredCount={supplierTable.processedRows.length}
+              onClear={supplierTable.clearSortAndFilter}
+            />
             <table className="w-full text-left text-[11px]">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
                 <tr>
-                  <th className="py-2.5 px-2">Supplier</th>
-                  <th className="py-2.5 px-2">GSTIN & Phone</th>
-                  <th className="py-2.5 px-2">Credit Terms</th>
+                  <SortableTh label="Supplier" sortKey="supplierName" sort={supplierTable.sort} onSort={supplierTable.toggleSort} className="py-2.5 px-2" />
+                  <SortableTh label="GSTIN & Phone" sortKey="phone" sort={supplierTable.sort} onSort={supplierTable.toggleSort} className="py-2.5 px-2" />
+                  <SortableTh label="Credit Terms" sortKey="creditPeriodDays" sort={supplierTable.sort} onSort={supplierTable.toggleSort} className="py-2.5 px-2" />
                   <th className="py-2.5 px-2 text-right">T.S. Tharun Paints</th>
                   <th className="py-2.5 px-2 text-right">UniTech Chemicals</th>
-                  <th className="py-2.5 px-2 text-right">Total Payable</th>
-                  <th className="py-2.5 px-2 text-right">Overdue</th>
+                  <SortableTh label="Total Payable" sortKey="totalPayable" sort={supplierTable.sort} onSort={supplierTable.toggleSort} align="right" className="py-2.5 px-2" />
+                  <SortableTh label="Overdue" sortKey="overdueAmount" sort={supplierTable.sort} onSort={supplierTable.toggleSort} align="right" className="py-2.5 px-2" />
                   <th className="py-2.5 px-2 text-center">Status</th>
                   <th className="py-2.5 px-2 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {supplierSummaries.map((s) => {
+                {supplierTable.processedRows.map((s) => {
                   const tstpBal = s.companyBalances.find(c => c.gstin === '33EXLPS0720R2ZV')?.totalPayable || 0;
                   const utBal = s.companyBalances.find(c => c.gstin === '33EXLPS0720R1ZW')?.totalPayable || 0;
                   const rawBal = rawSuppliers.find(r => r.id === s.supplierId)?.outstandingBalance || 0;

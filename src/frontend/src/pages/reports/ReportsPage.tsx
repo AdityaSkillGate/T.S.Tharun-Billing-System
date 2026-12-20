@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { SortableTh, TableToolbar, useTableSort } from '../../components/TableControls';
 import { A4InvoiceModal } from '../../components/A4InvoiceModal';
 import { WhatsAppShareModal } from '../../components/WhatsAppShareModal';
 import { formatReportWhatsAppMessage, OWNER_WHATSAPP_PHONE } from '../../utils/whatsapp';
@@ -146,6 +147,10 @@ export const ReportsPage: React.FC = () => {
   const [inventoryData, setInventoryData] = useState<InventoryValuationRow[]>([]);
   const [gstData, setGstData] = useState<GstSummaryReport | null>(null);
   const [outstandingData, setOutstandingData] = useState<OutstandingReport | null>(null);
+
+  const salesTable = useTableSort(salesData);
+  const inventoryTable = useTableSort(inventoryData);
+  const hsnTable = useTableSort(gstData?.hsnSummaries || []);
 
   // A4 Invoice View Modal State
   const [selectedInvoiceForA4, setSelectedInvoiceForA4] = useState<any | null>(null);
@@ -602,23 +607,32 @@ export const ReportsPage: React.FC = () => {
               <div className="p-12 text-center text-slate-400 text-xs">No sales match current criteria.</div>
             ) : (
               <div className="overflow-x-auto">
+                <TableToolbar
+                  sort={salesTable.sort}
+                  filterText={salesTable.filterText}
+                  onFilterTextChange={salesTable.setFilterText}
+                  placeholder="Quick filter sales rows..."
+                  totalCount={salesData.length}
+                  filteredCount={salesTable.processedRows.length}
+                  onClear={salesTable.clearSortAndFilter}
+                />
                 <table className="w-full text-left text-[11px]">
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase font-semibold text-[10px]">
                     <tr>
-                      <th className="py-2.5 px-2">Invoice #</th>
-                      <th className="py-2.5 px-2">Date</th>
-                      <th className="py-2.5 px-2">Branch & Entity</th>
-                      <th className="py-2.5 px-2">Customer</th>
-                      <th className="py-2.5 px-2">Type</th>
-                      <th className="py-2.5 px-2 text-right">Taxable</th>
-                      <th className="py-2.5 px-2 text-right">Tax</th>
-                      <th className="py-2.5 px-2 text-right">Total</th>
-                      <th className="py-2.5 px-2">Mode</th>
+                      <SortableTh label="Invoice #" sortKey="invoiceNumber" sort={salesTable.sort} onSort={salesTable.toggleSort} className="py-2.5 px-2" />
+                      <SortableTh label="Date" sortKey="invoiceDate" sort={salesTable.sort} onSort={salesTable.toggleSort} className="py-2.5 px-2" />
+                      <SortableTh label="Branch & Entity" sortKey="branchName" sort={salesTable.sort} onSort={salesTable.toggleSort} className="py-2.5 px-2" />
+                      <SortableTh label="Customer" sortKey="customerName" sort={salesTable.sort} onSort={salesTable.toggleSort} className="py-2.5 px-2" />
+                      <SortableTh label="Type" sortKey="documentType" sort={salesTable.sort} onSort={salesTable.toggleSort} className="py-2.5 px-2" />
+                      <SortableTh label="Taxable" sortKey="taxableAmount" sort={salesTable.sort} onSort={salesTable.toggleSort} align="right" className="py-2.5 px-2" />
+                      <SortableTh label="Tax" sortKey="totalTaxAmount" sort={salesTable.sort} onSort={salesTable.toggleSort} align="right" className="py-2.5 px-2" />
+                      <SortableTh label="Total" sortKey="grandTotal" sort={salesTable.sort} onSort={salesTable.toggleSort} align="right" className="py-2.5 px-2" />
+                      <SortableTh label="Mode" sortKey="paymentMethod" sort={salesTable.sort} onSort={salesTable.toggleSort} className="py-2.5 px-2" />
                       <th className="py-2.5 px-2 text-center">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {salesData.map((row) => (
+                    {salesTable.processedRows.map((row) => (
                       <tr key={row.saleId} className="hover:bg-slate-50/80">
                         <td className="py-2.5 px-2 font-mono font-bold text-slate-900 whitespace-nowrap">{row.invoiceNumber}</td>
                         <td className="py-2.5 px-2 text-slate-500 whitespace-nowrap">
@@ -680,21 +694,30 @@ export const ReportsPage: React.FC = () => {
               <div className="p-12 text-center text-slate-400 text-xs">No inventory items found.</div>
             ) : (
               <div className="overflow-x-auto">
+                <TableToolbar
+                  sort={inventoryTable.sort}
+                  filterText={inventoryTable.filterText}
+                  onFilterTextChange={inventoryTable.setFilterText}
+                  placeholder="Quick filter inventory valuation..."
+                  totalCount={inventoryData.length}
+                  filteredCount={inventoryTable.processedRows.length}
+                  onClear={inventoryTable.clearSortAndFilter}
+                />
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase font-semibold">
                     <tr>
-                      <th className="py-3 px-4">SKU / Item</th>
-                      <th className="py-3 px-4">Category</th>
-                      <th className="py-3 px-4 text-right">Current Stock</th>
-                      <th className="py-3 px-4 text-right">Cost Price</th>
-                      <th className="py-3 px-4 text-right">Selling Price</th>
-                      <th className="py-3 px-4 text-right">Valuation (Cost)</th>
-                      <th className="py-3 px-4 text-right">Valuation (Retail)</th>
-                      <th className="py-3 px-4 text-right">Unrealized Margin</th>
+                      <SortableTh label="SKU / Item" sortKey="productName" sort={inventoryTable.sort} onSort={inventoryTable.toggleSort} className="py-3 px-4" />
+                      <SortableTh label="Category" sortKey="categoryName" sort={inventoryTable.sort} onSort={inventoryTable.toggleSort} className="py-3 px-4" />
+                      <SortableTh label="Current Stock" sortKey="currentStock" sort={inventoryTable.sort} onSort={inventoryTable.toggleSort} align="right" className="py-3 px-4" />
+                      <SortableTh label="Cost Price" sortKey="purchaseCost" sort={inventoryTable.sort} onSort={inventoryTable.toggleSort} align="right" className="py-3 px-4" />
+                      <SortableTh label="Selling Price" sortKey="sellingPrice" sort={inventoryTable.sort} onSort={inventoryTable.toggleSort} align="right" className="py-3 px-4" />
+                      <SortableTh label="Valuation (Cost)" sortKey="totalCostValue" sort={inventoryTable.sort} onSort={inventoryTable.toggleSort} align="right" className="py-3 px-4" />
+                      <SortableTh label="Valuation (Retail)" sortKey="totalRetailValue" sort={inventoryTable.sort} onSort={inventoryTable.toggleSort} align="right" className="py-3 px-4" />
+                      <SortableTh label="Unrealized Margin" sortKey="potentialGrossProfit" sort={inventoryTable.sort} onSort={inventoryTable.toggleSort} align="right" className="py-3 px-4" />
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {inventoryData.map((row) => (
+                    {inventoryTable.processedRows.map((row) => (
                       <tr key={row.productVariantId} className="hover:bg-slate-50/80">
                         <td className="py-3 px-4">
                           <div className="font-bold text-slate-900">{row.productName}</div>
@@ -777,22 +800,32 @@ export const ReportsPage: React.FC = () => {
                   {gstData.hsnSummaries.length === 0 ? (
                     <div className="text-xs text-slate-400 py-6 text-center">No GST invoices in selected period.</div>
                   ) : (
+                    <>
+                    <TableToolbar
+                      sort={hsnTable.sort}
+                      filterText={hsnTable.filterText}
+                      onFilterTextChange={hsnTable.setFilterText}
+                      placeholder="Quick filter HSN code..."
+                      totalCount={gstData.hsnSummaries.length}
+                      filteredCount={hsnTable.processedRows.length}
+                      onClear={hsnTable.clearSortAndFilter}
+                    />
                     <table className="w-full text-left text-xs border border-slate-200 rounded-xl overflow-hidden">
                       <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase font-semibold">
                         <tr>
-                          <th className="py-2.5 px-4">HSN Code</th>
-                          <th className="py-2.5 px-4">Description</th>
-                          <th className="py-2.5 px-4 text-right">Qty</th>
-                          <th className="py-2.5 px-4 text-right">Taxable Value</th>
-                          <th className="py-2.5 px-4 text-right">Rate %</th>
-                          <th className="py-2.5 px-4 text-right">CGST</th>
-                          <th className="py-2.5 px-4 text-right">SGST</th>
-                          <th className="py-2.5 px-4 text-right">IGST</th>
-                          <th className="py-2.5 px-4 text-right">Total Tax</th>
+                          <SortableTh label="HSN Code" sortKey="hsnCode" sort={hsnTable.sort} onSort={hsnTable.toggleSort} className="py-2.5 px-4" />
+                          <SortableTh label="Description" sortKey="description" sort={hsnTable.sort} onSort={hsnTable.toggleSort} className="py-2.5 px-4" />
+                          <SortableTh label="Qty" sortKey="quantity" sort={hsnTable.sort} onSort={hsnTable.toggleSort} align="right" className="py-2.5 px-4" />
+                          <SortableTh label="Taxable Value" sortKey="taxableAmount" sort={hsnTable.sort} onSort={hsnTable.toggleSort} align="right" className="py-2.5 px-4" />
+                          <SortableTh label="Rate %" sortKey="ratePercentage" sort={hsnTable.sort} onSort={hsnTable.toggleSort} align="right" className="py-2.5 px-4" />
+                          <SortableTh label="CGST" sortKey="cgstAmount" sort={hsnTable.sort} onSort={hsnTable.toggleSort} align="right" className="py-2.5 px-4" />
+                          <SortableTh label="SGST" sortKey="sgstAmount" sort={hsnTable.sort} onSort={hsnTable.toggleSort} align="right" className="py-2.5 px-4" />
+                          <SortableTh label="IGST" sortKey="igstAmount" sort={hsnTable.sort} onSort={hsnTable.toggleSort} align="right" className="py-2.5 px-4" />
+                          <SortableTh label="Total Tax" sortKey="totalTax" sort={hsnTable.sort} onSort={hsnTable.toggleSort} align="right" className="py-2.5 px-4" />
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {gstData.hsnSummaries.map((hsn) => (
+                        {hsnTable.processedRows.map((hsn) => (
                           <tr key={hsn.hsnCode} className="hover:bg-slate-50/80">
                             <td className="py-2.5 px-4 font-mono font-bold text-slate-900">{hsn.hsnCode}</td>
                             <td className="py-2.5 px-4 text-slate-600">{hsn.description}</td>
@@ -811,6 +844,7 @@ export const ReportsPage: React.FC = () => {
                         ))}
                       </tbody>
                     </table>
+                    </>
                   )}
                 </div>
               </>

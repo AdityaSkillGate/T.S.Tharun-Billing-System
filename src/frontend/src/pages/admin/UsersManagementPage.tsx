@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import api from '../../api/client';
+import { SortableTh, TableToolbar, useTableSort } from '../../components/TableControls';
 import {
   Users,
   Plus,
@@ -235,6 +236,8 @@ export const UsersManagementPage: React.FC = () => {
     );
   }, [users, searchTerm]);
 
+  const usersTable = useTableSort(filteredUsers);
+
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-6">
       {/* Header Banner */}
@@ -295,6 +298,17 @@ export const UsersManagementPage: React.FC = () => {
 
       {/* Accounts Table */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <TableToolbar
+          sort={usersTable.sort}
+          filterText={usersTable.filterText}
+          onFilterTextChange={usersTable.setFilterText}
+          placeholder="Quick filter accounts..."
+          totalCount={filteredUsers.length}
+          filteredCount={usersTable.processedRows.length}
+          hasExtraFilters={Boolean(searchTerm)}
+          extraClear={() => setSearchTerm('')}
+          onClear={usersTable.clearSortAndFilter}
+        />
         {loading ? (
           <div className="p-10 text-center text-slate-500 text-xs">Loading login accounts...</div>
         ) : (
@@ -302,16 +316,16 @@ export const UsersManagementPage: React.FC = () => {
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
-                  <th className="py-3 px-4">Username / Login</th>
-                  <th className="py-3 px-4">Staff / Account Name</th>
+                  <SortableTh label="Username / Login" sortKey="username" sort={usersTable.sort} onSort={usersTable.toggleSort} className="py-3 px-4" />
+                  <SortableTh label="Staff / Account Name" sortKey="fullName" sort={usersTable.sort} onSort={usersTable.toggleSort} className="py-3 px-4" />
                   <th className="py-3 px-4">Access Role</th>
                   <th className="py-3 px-4">Assigned Branch Scope</th>
-                  <th className="py-3 px-4">Status</th>
+                  <SortableTh label="Status" sortKey="isActive" sort={usersTable.sort} onSort={usersTable.toggleSort} className="py-3 px-4" />
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredUsers.map((u) => (
+                {usersTable.processedRows.map((u) => (
                   <tr key={u.id} className="hover:bg-slate-50/80 transition">
                     <td className="py-3 px-4">
                       <div className="font-mono font-bold text-slate-900">{u.username}</div>

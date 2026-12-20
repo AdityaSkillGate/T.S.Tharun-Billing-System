@@ -1,9 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../api/client';
+import { useFeatures } from '../../context/FeatureConfigContext';
+import { BulkStockPriceModal } from '../../components/BulkStockPriceModal';
+import { SortableTh, TableToolbar, useTableSort } from '../../components/TableControls';
 import {
   Package,
   Search,
   Plus,
+  Pencil,
+  Trash2,
   Tag,
   Barcode,
   Layers,
@@ -115,6 +120,7 @@ const DEPARTMENTS: DepartmentMeta[] = [
 interface ProductListItem {
   id: string;
   name: string;
+  aliasName?: string;
   code: string;
   categoryId: string;
   categoryName: string;
@@ -129,16 +135,23 @@ interface ProductListItem {
 interface ProductDetail {
   id: string;
   name: string;
+  aliasName?: string;
   code: string;
+  categoryId?: string;
   categoryName: string;
+  brandId?: string;
   brandName?: string;
+  description?: string;
   hsnCode?: string;
+  isActive?: boolean;
   variants: Array<{
     id: string;
     variantName: string;
     sku: string;
     primaryBarcode?: string;
+    unitId?: string;
     unitSymbol: string;
+    taxRateId?: string;
     size?: string;
     colour?: string;
     sellingPrice: number;
@@ -287,18 +300,37 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
   const [expandedProductDetail, setExpandedProductDetail] = useState<ProductDetail | null>(null);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
 
-  // New Product Modal
+  const { hasFeature } = useFeatures();
+  const canCreateProduct = hasFeature('product.create');
+  const canEditProduct = hasFeature('product.edit');
+  const canDeleteProduct = hasFeature('product.delete');
+  const canQuickAddMaster = hasFeature('product.quick_add_master');
+
+  // New / Edit Product Modal
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showBulkModal, setShowBulkModal] = useState(false);
+  const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [modalDept, setModalDept] = useState<DepartmentId>('PAINT');
   const [name, setName] = useState('');
+  const [aliasName, setAliasName] = useState('');
   const [code, setCode] = useState('');
   const [hsnCode, setHsnCode] = useState('3208');
   const [categoryId, setCategoryId] = useState('');
   const [brandId, setBrandId] = useState('');
   const [description, setDescription] = useState('');
 
-  // Variants in Modal
+  // Quick-add Category / Brand / Unit mini-modal
+  const [quickAddType, setQuickAddType] = useState<'category' | 'brand' | 'unit' | null>(null);
+  const [quickAddTargetVariantIdx, setQuickAddTargetVariantIdx] = useState<number | null>(null);
+  const [quickAddName, setQuickAddName] = useState('');
+  const [quickAddCode, setQuickAddCode] = useState('');
+  const [quickAddSymbol, setQuickAddSymbol] = useState('');
+  const [quickAddSaving, setQuickAddSaving] = useState(false);
+  const [quickAddError, setQuickAddError] = useState<string | null>(null);
+
+  // Variants in Modal (NO default values in Purchase Cost, Selling Price, or MRP)
   const [variants, setVariants] = useState<Array<{
+    id?: string;
     variantName: string;
     sku: string;
     primaryBarcode: string;
@@ -311,16 +343,16 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
     purchasePrice: string;
   }>>([
     {
-      variantName: '1 Litre',
+      variantName: '',
       sku: '',
       primaryBarcode: '',
       unitId: '',
       taxRateId: '',
-      size: '1L',
+      size: '',
       colour: '',
-      sellingPrice: '650',
-      mrp: '690',
-      purchasePrice: '520',
+      sellingPrice: '',
+      mrp: '',
+      purchasePrice: '',
     },
   ]);
 
@@ -348,8 +380,12 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
         );
       }
       if (taxRes.data?.length > 0) {
+        const defaultTaxId =
+          taxRes.data.find((t: TaxRate) => Number(t.ratePercentage) === 18)?.id ||
+          taxRes.data.find((t: TaxRate) => Number(t.ratePercentage) > 0)?.id ||
+          taxRes.data[0].id;
         setVariants((prev) =>
-          prev.map((v) => ({ ...v, taxRateId: v.taxRateId || taxRes.data[0].id }))
+          prev.map((v) => ({ ...v, taxRateId: v.taxRateId || defaultTaxId }))
         );
       }
     } catch (err) {
@@ -405,6 +441,8 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
     return prodDept === selectedDept;
   });
 
+  const productTable = useTableSort(filteredProducts);
+
   // Calculate department counts
   const departmentCounts: Record<DepartmentId, number> = {
     ALL: products.length,
@@ -420,9 +458,9 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
     return getCategoryDepartment(c.name, c.code) === selectedDept;
   });
 
-  // Group products by category
+  // Group products by category (respecting current sort & quick filter!)
   const productsByCategory: { [catName: string]: ProductListItem[] } = {};
-  filteredProducts.forEach((p) => {
+  productTable.processedRows.forEach((p) => {
     const cat = p.categoryName || 'Uncategorized';
     if (!productsByCategory[cat]) {
       productsByCategory[cat] = [];
@@ -451,7 +489,11 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
 
   const addVariantRow = () => {
     const defaultUnit = units[0]?.id || '';
-    const defaultTax = taxRates[0]?.id || '';
+    const defaultTax =
+      taxRates.find((t) => Number(t.ratePercentage) === 18)?.id ||
+      taxRates.find((t) => Number(t.ratePercentage) > 0)?.id ||
+      taxRates[0]?.id ||
+      '';
     setVariants([
       ...variants,
       {
@@ -462,9 +504,9 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
         taxRateId: defaultTax,
         size: '',
         colour: '',
-        sellingPrice: '0',
-        mrp: '0',
-        purchasePrice: '0',
+        sellingPrice: '',
+        mrp: '',
+        purchasePrice: '',
       },
     ]);
   };
@@ -478,6 +520,130 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
     setVariants(variants.map((v, i) => (i === index ? { ...v, [field]: val } : v)));
   };
 
+  const handleOpenCreateModal = () => {
+    setEditingProductId(null);
+    setCreateError(null);
+    setName('');
+    setAliasName('');
+    setCode('');
+    setDescription('');
+    setHsnCode('');
+    setVariants([
+      {
+        variantName: '',
+        sku: '',
+        primaryBarcode: '',
+        unitId: units[0]?.id || '',
+        taxRateId: taxRates.find((t) => t.ratePercentage === 18)?.id || taxRates[0]?.id || '',
+        size: '',
+        colour: '',
+        sellingPrice: '',
+        mrp: '',
+        purchasePrice: '',
+      },
+    ]);
+    setShowCreateModal(true);
+  };
+
+  const handleOpenEditProduct = async (productId: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    setCreateError(null);
+    try {
+      const res = await api.get(`/products/${productId}`);
+      const detail: ProductDetail = res.data;
+      setEditingProductId(detail.id);
+      setName(detail.name || '');
+      setAliasName(detail.aliasName || '');
+      setCode(detail.code || '');
+      setHsnCode(detail.hsnCode || '');
+      setCategoryId(detail.categoryId || categories[0]?.id || '');
+      setBrandId(detail.brandId || '');
+      setDescription(detail.description || '');
+      setVariants(
+        (detail.variants || []).map((v) => ({
+          id: v.id,
+          variantName: v.variantName || '',
+          sku: v.sku || '',
+          primaryBarcode: v.primaryBarcode || '',
+          unitId: v.unitId || units[0]?.id || '',
+          taxRateId:
+            v.taxRateId ||
+            taxRates.find((t) => Number(t.ratePercentage) === 18)?.id ||
+            taxRates.find((t) => Number(t.ratePercentage) > 0)?.id ||
+            taxRates[0]?.id ||
+            '',
+          size: v.size || '',
+          colour: v.colour || '',
+          sellingPrice: v.sellingPrice ? String(v.sellingPrice) : '',
+          mrp: v.mrp ? String(v.mrp) : '',
+          purchasePrice: v.purchasePrice ? String(v.purchasePrice) : '',
+        }))
+      );
+      setShowCreateModal(true);
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Failed to load product details for editing.');
+    }
+  };
+
+  const handleDeleteProduct = async (p: ProductListItem, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!window.confirm(`Delete product "${p.name}"? It will be hidden from the catalogue and billing search.`)) return;
+    try {
+      await api.delete(`/products/${p.id}`);
+      fetchProducts();
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Failed to delete product.');
+    }
+  };
+
+  const handleQuickAddSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quickAddType || !quickAddName.trim()) return;
+    setQuickAddSaving(true);
+    setQuickAddError(null);
+    try {
+      if (quickAddType === 'category') {
+        const res = await api.post('/categories', {
+          name: quickAddName.trim(),
+          code: quickAddCode.trim(),
+        });
+        const created: Category = res.data;
+        setCategories((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+        setCategoryId(created.id);
+      } else if (quickAddType === 'brand') {
+        const res = await api.post('/brands', {
+          name: quickAddName.trim(),
+          code: quickAddCode.trim(),
+        });
+        const created: Brand = res.data;
+        setBrands((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+        setBrandId(created.id);
+      } else if (quickAddType === 'unit') {
+        const res = await api.post('/units', {
+          name: quickAddName.trim(),
+          code: quickAddCode.trim(),
+          symbol: quickAddSymbol.trim() || quickAddName.trim(),
+          allowDecimals: false,
+          decimalPlaces: 2,
+        });
+        const created: Unit = res.data;
+        setUnits((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+        if (quickAddTargetVariantIdx !== null) {
+          updateVariant(quickAddTargetVariantIdx, 'unitId', created.id);
+        }
+      }
+      setQuickAddType(null);
+      setQuickAddTargetVariantIdx(null);
+      setQuickAddName('');
+      setQuickAddCode('');
+      setQuickAddSymbol('');
+    } catch (err: any) {
+      setQuickAddError(err.response?.data?.message || 'Failed to add item.');
+    } finally {
+      setQuickAddSaving(false);
+    }
+  };
+
   const handleDeptChangeInModal = (dept: DepartmentId) => {
     setModalDept(dept);
     const matchingCats = categories.filter((c) => getCategoryDepartment(c.name, c.code) === dept);
@@ -485,75 +651,23 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
       setCategoryId(matchingCats[0].id);
     }
 
-    // Set sensible defaults for this department
+    // Set sensible HSN/unit hints for this department without pre-filling price defaults
     if (dept === 'PAINT') {
       setHsnCode('3208');
       const unitLtr = units.find((u) => u.symbol === 'L' || u.name.includes('Litre'))?.id || units[0]?.id;
-      setVariants([
-        {
-          variantName: '1 Litre',
-          sku: '',
-          primaryBarcode: '',
-          unitId: unitLtr || '',
-          taxRateId: taxRates.find((t) => t.ratePercentage === 18)?.id || taxRates[0]?.id || '',
-          size: '1L',
-          colour: 'Brilliant White',
-          sellingPrice: '650',
-          mrp: '690',
-          purchasePrice: '520',
-        },
-      ]);
+      setVariants((prev) => prev.map((v, i) => (i === 0 ? { ...v, unitId: unitLtr || v.unitId, taxRateId: taxRates.find((t) => t.ratePercentage === 18)?.id || v.taxRateId } : v)));
     } else if (dept === 'ELECTRICAL') {
       setHsnCode('8544');
       const unitMtr = units.find((u) => u.symbol === 'm' || u.name.includes('Metre'))?.id || units[0]?.id;
-      setVariants([
-        {
-          variantName: '90 Metre Coil',
-          sku: '',
-          primaryBarcode: '',
-          unitId: unitMtr || '',
-          taxRateId: taxRates.find((t) => t.ratePercentage === 18)?.id || taxRates[0]?.id || '',
-          size: '90m',
-          colour: 'Red',
-          sellingPrice: '1750',
-          mrp: '1950',
-          purchasePrice: '1420',
-        },
-      ]);
+      setVariants((prev) => prev.map((v, i) => (i === 0 ? { ...v, unitId: unitMtr || v.unitId, taxRateId: taxRates.find((t) => t.ratePercentage === 18)?.id || v.taxRateId } : v)));
     } else if (dept === 'PLUMBING') {
       setHsnCode('3917');
       const unitPc = units.find((u) => u.symbol === 'pc' || u.name.includes('Piece'))?.id || units[0]?.id;
-      setVariants([
-        {
-          variantName: '1 Inch (25mm) - 3 Metre',
-          sku: '',
-          primaryBarcode: '',
-          unitId: unitPc || '',
-          taxRateId: taxRates.find((t) => t.ratePercentage === 18)?.id || taxRates[0]?.id || '',
-          size: '1 Inch',
-          colour: '',
-          sellingPrice: '460',
-          mrp: '540',
-          purchasePrice: '360',
-        },
-      ]);
+      setVariants((prev) => prev.map((v, i) => (i === 0 ? { ...v, unitId: unitPc || v.unitId, taxRateId: taxRates.find((t) => t.ratePercentage === 18)?.id || v.taxRateId } : v)));
     } else if (dept === 'CHEMICALS') {
       setHsnCode('3824');
       const unitKg = units.find((u) => u.symbol === 'kg' || u.name.includes('Kilogram'))?.id || units[0]?.id;
-      setVariants([
-        {
-          variantName: '20 kg Bag',
-          sku: '',
-          primaryBarcode: '',
-          unitId: unitKg || '',
-          taxRateId: taxRates.find((t) => t.ratePercentage === 18)?.id || taxRates[0]?.id || '',
-          size: '20 kg',
-          colour: 'Grey',
-          sellingPrice: '540',
-          mrp: '620',
-          purchasePrice: '440',
-        },
-      ]);
+      setVariants((prev) => prev.map((v, i) => (i === 0 ? { ...v, unitId: unitKg || v.unitId, taxRateId: taxRates.find((t) => t.ratePercentage === 18)?.id || v.taxRateId } : v)));
     }
   };
 
@@ -563,14 +677,17 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
     setIsSubmitting(true);
 
     try {
-      await api.post('/products', {
+      const payload = {
         name,
+        aliasName: aliasName.trim() || null,
         code,
         hsnCode,
         categoryId,
         brandId: brandId || null,
         description,
+        isActive: true,
         variants: variants.map((v) => ({
+          id: v.id || undefined,
           variantName: v.variantName,
           sku: v.sku,
           primaryBarcode: v.primaryBarcode || null,
@@ -581,17 +698,30 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
           sellingPrice: parseFloat(v.sellingPrice) || 0,
           mrp: parseFloat(v.mrp) || 0,
           purchasePrice: parseFloat(v.purchasePrice) || 0,
+          isActive: true,
         })),
-      });
+      };
+
+      if (editingProductId) {
+        await api.put(`/products/${editingProductId}`, payload);
+      } else {
+        await api.post('/products', payload);
+      }
 
       setShowCreateModal(false);
+      setEditingProductId(null);
       setName('');
+      setAliasName('');
       setCode('');
       setHsnCode('');
       setDescription('');
+      if (expandedProductId === editingProductId) {
+        setExpandedProductId(null);
+        setExpandedProductDetail(null);
+      }
       fetchProducts();
     } catch (err: any) {
-      setCreateError(err.response?.data?.message || 'Failed to create product');
+      setCreateError(err.response?.data?.message || (editingProductId ? 'Failed to update product' : 'Failed to create product'));
     } finally {
       setIsSubmitting(false);
     }
@@ -625,6 +755,14 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
           >
             <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
           </button>
+          <button
+            type="button"
+            onClick={() => setShowBulkModal(true)}
+            className="inline-flex items-center space-x-2 bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-2.5 rounded-xl font-bold text-xs shadow-sm transition cursor-pointer"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            <span>Bulk Qty &amp; Price Excel</span>
+          </button>
           {onNavigateToImport && (
             <button
               onClick={onNavigateToImport}
@@ -634,13 +772,15 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
               <span>Import Excel</span>
             </button>
           )}
-          <button
-            onClick={() => setShowCreateModal(true)}
-            className="inline-flex items-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl font-bold text-xs shadow-md shadow-indigo-600/30 transition"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add New Product</span>
-          </button>
+          {canCreateProduct && (
+            <button
+              onClick={handleOpenCreateModal}
+              className="inline-flex items-center space-x-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl font-bold text-xs shadow-md shadow-indigo-600/30 transition cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add New Product</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -869,12 +1009,12 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-100/50 text-slate-500 uppercase tracking-wider text-[10px] border-b border-slate-200">
                       <tr>
-                        <th className="py-2.5 px-4">Product Name & Code</th>
-                        <th className="py-2.5 px-4">Brand</th>
-                        <th className="py-2.5 px-4">HSN</th>
-                        <th className="py-2.5 px-4">SKU Variants</th>
-                        <th className="py-2.5 px-4 text-right">Selling Price Range</th>
-                        <th className="py-2.5 px-4 text-center">Status</th>
+                        <SortableTh label="Product Name & Code" sortKey="name" sort={productTable.sort} onSort={productTable.toggleSort} className="py-2.5 px-4" />
+                        <SortableTh label="Brand" sortKey="brandName" sort={productTable.sort} onSort={productTable.toggleSort} className="py-2.5 px-4" />
+                        <SortableTh label="HSN" sortKey="hsnCode" sort={productTable.sort} onSort={productTable.toggleSort} className="py-2.5 px-4" />
+                        <SortableTh label="SKU Variants" sortKey="variantsCount" sort={productTable.sort} onSort={productTable.toggleSort} className="py-2.5 px-4" />
+                        <SortableTh label="Selling Price Range" sortKey="minSellingPrice" sort={productTable.sort} onSort={productTable.toggleSort} align="right" className="py-2.5 px-4" />
+                        <SortableTh label="Status" sortKey="isActive" sort={productTable.sort} onSort={productTable.toggleSort} align="center" className="py-2.5 px-4" />
                         <th className="py-2.5 px-4 text-right">Action</th>
                       </tr>
                     </thead>
@@ -891,7 +1031,14 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
                             >
                               <td className="py-3 px-4 font-semibold text-slate-900">
                                 <div className="text-xs font-bold">{p.name}</div>
-                                <span className="text-[10px] text-slate-400 font-mono">{p.code}</span>
+                                <div className="flex items-center gap-1.5 mt-0.5">
+                                  <span className="text-[10px] text-slate-400 font-mono">{p.code}</span>
+                                  {p.aliasName && (
+                                    <span className="text-[10px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-100 px-1.5 rounded">
+                                      Alias: {p.aliasName}
+                                    </span>
+                                  )}
+                                </div>
                               </td>
                               <td className="py-3 px-4 font-medium text-slate-700">
                                 {p.brandName || '—'}
@@ -915,10 +1062,32 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
                                   Active
                                 </span>
                               </td>
-                              <td className="py-3 px-4 text-right">
-                                <button className="p-1 text-slate-400 hover:text-indigo-600 transition">
-                                  {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                                </button>
+                              <td className="py-3 px-4 text-right whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1">
+                                  {canEditProduct && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => handleOpenEditProduct(p.id, e)}
+                                      title="Edit Product"
+                                      className="p-1.5 rounded-lg text-amber-700 hover:bg-amber-50 transition cursor-pointer"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                  {canDeleteProduct && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => handleDeleteProduct(p, e)}
+                                      title="Delete Product"
+                                      className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                  <button className="p-1 text-slate-400 hover:text-indigo-600 transition">
+                                    {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                                  </button>
+                                </div>
                               </td>
                             </tr>
 
@@ -993,22 +1162,39 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
       ) : (
         /* FLAT TABLE VIEW */
         <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+          <TableToolbar
+            sort={productTable.sort}
+            filterText={productTable.filterText}
+            onFilterTextChange={productTable.setFilterText}
+            placeholder="Quick filter loaded products..."
+            totalCount={filteredProducts.length}
+            filteredCount={productTable.processedRows.length}
+            hasExtraFilters={Boolean(search || selectedCategory || selectedBrand || selectedDept !== 'ALL')}
+            extraClear={() => {
+              setSearch('');
+              setSelectedCategory('');
+              setSelectedBrand('');
+              setSelectedDept('ALL');
+              setCurrentPage(1);
+            }}
+            onClear={productTable.clearSortAndFilter}
+          />
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider text-[11px] border-b border-slate-200">
                 <tr>
-                  <th className="py-3 px-4">Product Name & Code</th>
-                  <th className="py-3 px-4">Category</th>
-                  <th className="py-3 px-4">Brand</th>
-                  <th className="py-3 px-4">HSN</th>
-                  <th className="py-3 px-4">Variants</th>
-                  <th className="py-3 px-4 text-right">Price Range</th>
-                  <th className="py-3 px-4 text-center">Status</th>
+                  <SortableTh label="Product Name & Code" sortKey="name" sort={productTable.sort} onSort={productTable.toggleSort} className="py-3 px-4" />
+                  <SortableTh label="Category" sortKey="categoryName" sort={productTable.sort} onSort={productTable.toggleSort} className="py-3 px-4" />
+                  <SortableTh label="Brand" sortKey="brandName" sort={productTable.sort} onSort={productTable.toggleSort} className="py-3 px-4" />
+                  <SortableTh label="HSN" sortKey="hsnCode" sort={productTable.sort} onSort={productTable.toggleSort} className="py-3 px-4" />
+                  <SortableTh label="Variants" sortKey="variantsCount" sort={productTable.sort} onSort={productTable.toggleSort} className="py-3 px-4" />
+                  <SortableTh label="Price Range" sortKey="minSellingPrice" sort={productTable.sort} onSort={productTable.toggleSort} align="right" className="py-3 px-4" />
+                  <SortableTh label="Status" sortKey="isActive" sort={productTable.sort} onSort={productTable.toggleSort} align="center" className="py-3 px-4" />
                   <th className="py-3 px-4 text-right">Details</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredProducts.map((p) => {
+                {productTable.processedRows.map((p) => {
                   const isExpanded = expandedProductId === p.id;
                   const badgeStyle = getCategoryBadgeStyle(p.categoryName);
 
@@ -1022,7 +1208,14 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
                       >
                         <td className="py-3.5 px-4 font-semibold text-slate-900">
                           <div>{p.name}</div>
-                          <span className="text-[10px] text-slate-400 font-mono">{p.code}</span>
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            <span className="text-[10px] text-slate-400 font-mono">{p.code}</span>
+                            {p.aliasName && (
+                              <span className="text-[10px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-100 px-1.5 rounded">
+                                Alias: {p.aliasName}
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="py-3.5 px-4 font-medium">
                           <span className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-semibold ${badgeStyle}`}>
@@ -1047,10 +1240,32 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
                             Active
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 text-right">
-                          <button className="text-slate-400 hover:text-indigo-600">
-                            {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                          </button>
+                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1">
+                            {canEditProduct && (
+                              <button
+                                type="button"
+                                onClick={(e) => handleOpenEditProduct(p.id, e)}
+                                title="Edit Product"
+                                className="p-1.5 rounded-lg text-amber-700 hover:bg-amber-50 transition cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {canDeleteProduct && (
+                              <button
+                                type="button"
+                                onClick={(e) => handleDeleteProduct(p, e)}
+                                title="Delete Product"
+                                className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            <button className="text-slate-400 hover:text-indigo-600 p-1">
+                              {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                            </button>
+                          </div>
                         </td>
                       </tr>
 
@@ -1184,9 +1399,13 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
           <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-4">
               <div>
-                <h3 className="text-base font-bold text-slate-900">Add New Product & Variants</h3>
+                <h3 className="text-base font-bold text-slate-900">
+                  {editingProductId ? 'Edit Product & Variants' : 'Add New Product & Variants'}
+                </h3>
                 <p className="text-xs text-slate-500">
-                  Select industry category to auto-apply units and GST tax standards
+                  {editingProductId
+                    ? 'Update product name, alias, category, brand, or variant pricing'
+                    : 'Select industry category to auto-apply units and GST tax standards'}
                 </p>
               </div>
               <button
@@ -1233,15 +1452,25 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
             )}
 
             <form onSubmit={handleCreateProduct} className="space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Product Title</label>
+                  <label className="block font-semibold text-slate-700 mb-1">Product Title *</label>
                   <input
                     type="text"
                     required
                     placeholder="e.g. Tractor Emulsion or MYK Tile Adhesive"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
+                    className="w-full border border-slate-300 rounded-lg p-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Alias Name (Optional)</label>
+                  <input
+                    type="text"
+                    placeholder="Short / local name for easy search"
+                    value={aliasName}
+                    onChange={(e) => setAliasName(e.target.value)}
                     className="w-full border border-slate-300 rounded-lg p-2 text-xs"
                   />
                 </div>
@@ -1260,32 +1489,68 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Category</label>
-                  <select
-                    value={categoryId}
-                    onChange={(e) => setCategoryId(e.target.value)}
-                    className="w-full border border-slate-300 rounded-lg p-2 text-xs bg-white"
-                  >
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex items-center gap-1">
+                    <select
+                      value={categoryId}
+                      onChange={(e) => setCategoryId(e.target.value)}
+                      className="flex-1 min-w-0 border border-slate-300 rounded-lg p-2 text-xs bg-white"
+                    >
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                    {canQuickAddMaster && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuickAddType('category');
+                          setQuickAddTargetVariantIdx(null);
+                          setQuickAddName('');
+                          setQuickAddCode('');
+                          setQuickAddError(null);
+                        }}
+                        title="Add new Category"
+                        className="p-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 shrink-0 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Brand</label>
-                  <select
-                    value={brandId}
-                    onChange={(e) => setBrandId(e.target.value)}
-                    className="w-full border border-slate-300 rounded-lg p-2 text-xs bg-white"
-                  >
-                    <option value="">No Brand</option>
-                    {brands.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex items-center gap-1">
+                    <select
+                      value={brandId}
+                      onChange={(e) => setBrandId(e.target.value)}
+                      className="flex-1 min-w-0 border border-slate-300 rounded-lg p-2 text-xs bg-white"
+                    >
+                      <option value="">No Brand</option>
+                      {brands.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                    {canQuickAddMaster && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuickAddType('brand');
+                          setQuickAddTargetVariantIdx(null);
+                          setQuickAddName('');
+                          setQuickAddCode('');
+                          setQuickAddError(null);
+                        }}
+                        title="Add new Brand"
+                        className="p-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 shrink-0 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">HSN Code</label>
@@ -1368,34 +1633,55 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
                       <div className="grid grid-cols-4 gap-2">
                         <div>
                           <label className="text-[10px] text-slate-500 block">Unit</label>
-                          <select
-                            value={vr.unitId}
-                            onChange={(e) => updateVariant(idx, 'unitId', e.target.value)}
-                            className="w-full border border-slate-300 rounded-lg p-1.5 text-xs bg-white"
-                          >
-                            {units.map((u) => (
-                              <option key={u.id} value={u.id}>
-                                {u.name} ({u.symbol})
-                              </option>
-                            ))}
-                          </select>
+                          <div className="flex items-center gap-1">
+                            <select
+                              value={vr.unitId}
+                              onChange={(e) => updateVariant(idx, 'unitId', e.target.value)}
+                              className="flex-1 min-w-0 border border-slate-300 rounded-lg p-1.5 text-xs bg-white"
+                            >
+                              {units.map((u) => (
+                                <option key={u.id} value={u.id}>
+                                  {u.name} ({u.symbol})
+                                </option>
+                              ))}
+                            </select>
+                            {canQuickAddMaster && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setQuickAddType('unit');
+                                  setQuickAddTargetVariantIdx(idx);
+                                  setQuickAddName('');
+                                  setQuickAddCode('');
+                                  setQuickAddSymbol('');
+                                  setQuickAddError(null);
+                                }}
+                                title="Add new Unit"
+                                className="p-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 shrink-0 cursor-pointer"
+                              >
+                                <Plus className="w-3 h-3" />
+                              </button>
+                            )}
+                          </div>
                         </div>
                         <div>
                           <label className="text-[10px] text-slate-500 block">Purchase Cost</label>
                           <input
                             type="number"
                             step="0.01"
+                            placeholder="Enter cost"
                             value={vr.purchasePrice}
                             onChange={(e) => updateVariant(idx, 'purchasePrice', e.target.value)}
                             className="w-full border border-slate-300 rounded-lg p-1.5 text-xs bg-white"
                           />
                         </div>
                         <div>
-                          <label className="text-[10px] text-slate-500 block">Selling Price</label>
+                          <label className="text-[10px] text-slate-500 block">Selling Price *</label>
                           <input
                             type="number"
                             step="0.01"
                             required
+                            placeholder="Enter price"
                             value={vr.sellingPrice}
                             onChange={(e) => updateVariant(idx, 'sellingPrice', e.target.value)}
                             className="w-full border border-slate-300 rounded-lg p-1.5 text-xs bg-white font-semibold text-emerald-700"
@@ -1406,6 +1692,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
                           <input
                             type="number"
                             step="0.01"
+                            placeholder="Enter MRP"
                             value={vr.mrp}
                             onChange={(e) => updateVariant(idx, 'mrp', e.target.value)}
                             className="w-full border border-slate-300 rounded-lg p-1.5 text-xs bg-white"
@@ -1430,12 +1717,109 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onNavigateToImport }
                   disabled={isSubmitting}
                   className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium shadow"
                 >
-                  {isSubmitting ? 'Saving Product...' : 'Save Product & Variants'}
+                  {isSubmitting
+                    ? 'Saving Product...'
+                    : editingProductId
+                      ? 'Update Product & Variants'
+                      : 'Save Product & Variants'}
                 </button>
               </div>
             </form>
           </div>
         </div>
+      )}
+
+      {/* Quick-Add Brand / Category / Unit Mini-Modal */}
+      {quickAddType && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-[60]">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200">
+            <div className="flex items-center justify-between mb-3">
+              <h4 className="text-sm font-bold text-slate-900 capitalize">
+                Add New {quickAddType}
+              </h4>
+              <button
+                type="button"
+                onClick={() => setQuickAddType(null)}
+                className="text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {quickAddError && (
+              <div className="mb-3 p-2.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-lg">
+                {quickAddError}
+              </div>
+            )}
+            <form onSubmit={handleQuickAddSubmit} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1 capitalize">
+                  {quickAddType} Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  autoFocus
+                  placeholder={
+                    quickAddType === 'brand'
+                      ? 'e.g. Asian Paints'
+                      : quickAddType === 'category'
+                        ? 'e.g. Exterior Emulsion'
+                        : 'e.g. Litre'
+                  }
+                  value={quickAddName}
+                  onChange={(e) => setQuickAddName(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg p-2"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Code (Optional — auto-generated)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Auto if blank"
+                  value={quickAddCode}
+                  onChange={(e) => setQuickAddCode(e.target.value.toUpperCase())}
+                  className="w-full border border-slate-300 rounded-lg p-2 font-mono uppercase"
+                />
+              </div>
+              {quickAddType === 'unit' && (
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Symbol</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. L, kg, pc, m"
+                    value={quickAddSymbol}
+                    onChange={(e) => setQuickAddSymbol(e.target.value)}
+                    className="w-full border border-slate-300 rounded-lg p-2 font-mono"
+                  />
+                </div>
+              )}
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setQuickAddType(null)}
+                  className="px-3 py-1.5 border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50 font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={quickAddSaving}
+                  className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold shadow cursor-pointer"
+                >
+                  {quickAddSaving ? 'Adding...' : `Add ${quickAddType}`}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {showBulkModal && (
+        <BulkStockPriceModal
+          onClose={() => setShowBulkModal(false)}
+          onSuccess={fetchProducts}
+        />
       )}
     </div>
   );

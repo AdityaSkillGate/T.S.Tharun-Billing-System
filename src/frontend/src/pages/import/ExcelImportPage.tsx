@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../api/client';
+import { BulkStockPriceModal } from '../../components/BulkStockPriceModal';
+import { SortableTh, TableToolbar, useTableSort } from '../../components/TableControls';
 import {
   FileSpreadsheet,
   Upload,
@@ -74,6 +76,8 @@ export const ExcelImportPage: React.FC = () => {
   // History
   const [history, setHistory] = useState<ImportSummary[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState(true);
+  const [showBulkQtyPriceModal, setShowBulkQtyPriceModal] = useState(false);
+  const historyTable = useTableSort(history);
 
   const loadInitialData = async () => {
     try {
@@ -186,6 +190,14 @@ export const ExcelImportPage: React.FC = () => {
         </div>
 
         <div className="mt-4 md:mt-0 flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setShowBulkQtyPriceModal(true)}
+            className="inline-flex items-center space-x-2 bg-indigo-500 hover:bg-indigo-600 text-white px-4 py-2.5 rounded-xl font-bold text-xs transition shadow cursor-pointer"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            <span>Bulk Qty &amp; Price Excel</span>
+          </button>
           <button
             type="button"
             onClick={() => handleDownloadTemplate('xlsx')}
@@ -401,19 +413,28 @@ export const ExcelImportPage: React.FC = () => {
             </div>
           ) : (
             <div className="overflow-x-auto">
+              <TableToolbar
+                sort={historyTable.sort}
+                filterText={historyTable.filterText}
+                onFilterTextChange={historyTable.setFilterText}
+                placeholder="Quick filter import history..."
+                totalCount={history.length}
+                filteredCount={historyTable.processedRows.length}
+                onClear={historyTable.clearSortAndFilter}
+              />
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider text-[10px] border-b border-slate-200">
                   <tr>
-                    <th className="py-2.5 px-3">File Name</th>
-                    <th className="py-2.5 px-3">Total</th>
-                    <th className="py-2.5 px-3">Valid</th>
-                    <th className="py-2.5 px-3">Errors</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-3">Date</th>
+                    <SortableTh label="File Name" sortKey="fileName" sort={historyTable.sort} onSort={historyTable.toggleSort} className="py-2.5 px-3" />
+                    <SortableTh label="Total" sortKey="totalRows" sort={historyTable.sort} onSort={historyTable.toggleSort} className="py-2.5 px-3" />
+                    <SortableTh label="Valid" sortKey="validRows" sort={historyTable.sort} onSort={historyTable.toggleSort} className="py-2.5 px-3" />
+                    <SortableTh label="Errors" sortKey="errorRows" sort={historyTable.sort} onSort={historyTable.toggleSort} className="py-2.5 px-3" />
+                    <SortableTh label="Status" sortKey="status" sort={historyTable.sort} onSort={historyTable.toggleSort} className="py-2.5 px-3" />
+                    <SortableTh label="Date" sortKey="createdAt" sort={historyTable.sort} onSort={historyTable.toggleSort} className="py-2.5 px-3" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {history.map((h) => (
+                  {historyTable.processedRows.map((h) => (
                     <tr key={h.id} className="hover:bg-slate-50/70 transition">
                       <td className="py-2.5 px-3 font-semibold text-slate-900 font-mono text-[11px]">
                         {h.fileName}
@@ -581,6 +602,13 @@ export const ExcelImportPage: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+      {showBulkQtyPriceModal && (
+        <BulkStockPriceModal
+          onClose={() => setShowBulkQtyPriceModal(false)}
+          onSuccess={loadInitialData}
+          initialBranchId={selectedBranchId}
+        />
       )}
     </div>
   );

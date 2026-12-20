@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../api/client';
 import QuantityStepper from '../../components/QuantityStepper';
+import { SortableTh, TableToolbar, useTableSort } from '../../components/TableControls';
 import {
   ArrowRightLeft,
   Truck,
@@ -579,6 +580,8 @@ export const StockTransfersView: React.FC<StockTransfersViewProps> = ({
     );
   });
 
+  const transfersTable = useTableSort(filteredTransfers);
+
   return (
     <div className="space-y-4">
       {/* KPI STATS CARDS */}
@@ -760,16 +763,31 @@ export const StockTransfersView: React.FC<StockTransfersViewProps> = ({
       {/* VIEW 1: TRANSFERS WORKFLOW TABLE */}
       {subView === 'transfers' && (
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+          <TableToolbar
+            sort={transfersTable.sort}
+            filterText={transfersTable.filterText}
+            onFilterTextChange={transfersTable.setFilterText}
+            placeholder="Quick filter transfers..."
+            totalCount={filteredTransfers.length}
+            filteredCount={transfersTable.processedRows.length}
+            hasExtraFilters={Boolean(searchQuery || statusFilter || typeFilter)}
+            extraClear={() => {
+              setSearchQuery('');
+              setStatusFilter('');
+              setTypeFilter('');
+            }}
+            onClear={transfersTable.clearSortAndFilter}
+          />
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-600">
               <thead className="bg-slate-50 text-slate-700 font-semibold uppercase tracking-wider border-b border-slate-200 text-[10px]">
                 <tr>
-                  <th className="py-3 px-3">Transfer / Challan #</th>
-                  <th className="py-3 px-3">Date</th>
-                  <th className="py-3 px-3">Source & Destination</th>
-                  <th className="py-3 px-3">Transfer Type</th>
+                  <SortableTh label="Transfer / Challan #" sortKey="transferNumber" sort={transfersTable.sort} onSort={transfersTable.toggleSort} className="py-3 px-3" />
+                  <SortableTh label="Date" sortKey="transferDate" sort={transfersTable.sort} onSort={transfersTable.toggleSort} className="py-3 px-3" />
+                  <SortableTh label="Source & Destination" sortKey="sourceBranchName" sort={transfersTable.sort} onSort={transfersTable.toggleSort} className="py-3 px-3" />
+                  <SortableTh label="Transfer Type" sortKey="transferTypeName" sort={transfersTable.sort} onSort={transfersTable.toggleSort} className="py-3 px-3" />
                   <th className="py-3 px-3 text-right">Items & Qty</th>
-                  <th className="py-3 px-3 text-center">Status</th>
+                  <SortableTh label="Status" sortKey="statusName" sort={transfersTable.sort} onSort={transfersTable.toggleSort} align="center" className="py-3 px-3" />
                   <th className="py-3 px-3 text-right">Actions</th>
                 </tr>
               </thead>
@@ -780,14 +798,14 @@ export const StockTransfersView: React.FC<StockTransfersViewProps> = ({
                       Loading transfers...
                     </td>
                   </tr>
-                ) : filteredTransfers.length === 0 ? (
+                ) : transfersTable.processedRows.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-12 text-center text-slate-400">
                       No stock transfers found matching filters.
                     </td>
                   </tr>
                 ) : (
-                  filteredTransfers.map((t) => (
+                  transfersTable.processedRows.map((t) => (
                     <tr key={t.id} className="hover:bg-slate-50/80 transition">
                       <td className="py-3 px-3">
                         <div className="font-mono font-bold text-indigo-600">{t.transferNumber}</div>

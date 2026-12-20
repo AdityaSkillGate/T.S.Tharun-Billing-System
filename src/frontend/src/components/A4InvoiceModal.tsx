@@ -595,7 +595,12 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
                   <div className="flex justify-between">
                     <span className={`font-medium ${themeMutedText}`}>Payment Mode</span>
                     <span className="font-bold uppercase">
-                      {invoice.primaryPaymentMethodName || 'CASH'} · {invoice.statusName || 'COMPLETED'}
+                      {invoice.primaryPaymentMethodName || 'CASH'} ·{' '}
+                      {Number(invoice.balanceDue || 0) > 0
+                        ? Number(invoice.paidAmount || 0) > 0
+                          ? 'PARTIAL DUE'
+                          : 'UNPAID / DUE'
+                        : invoice.statusName || 'COMPLETED'}
                     </span>
                   </div>
                   <div className="flex justify-between">
@@ -977,12 +982,15 @@ export const A4InvoiceModal: React.FC<A4InvoiceModalProps> = ({
                     <div className="flex justify-between items-center px-2 py-0.5 text-[8.5px]">
                       <span>
                         Paid ({invoice.primaryPaymentMethodName || 'Cash'}): <strong>₹{Number(invoice.paidAmount ?? invoice.grandTotal).toFixed(2)}</strong>
-                        {invoice.balanceDue && invoice.balanceDue > 0 ? (
-                          <span className="ml-2 font-bold text-rose-700">Bal Due: ₹{Number(invoice.balanceDue).toFixed(2)}</span>
-                        ) : null}
                       </span>
                       <span className="font-semibold">(E &amp; O.E.)</span>
                     </div>
+                    {Number(invoice.balanceDue || 0) > 0 && (
+                      <div className="flex justify-between items-center px-2 py-1 bg-rose-50 text-rose-800 text-[9.5px] font-bold">
+                        <span>Balance Due (Khata)</span>
+                        <span className="font-mono font-black">₹{Number(invoice.balanceDue).toFixed(2)}</span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Authorized Signatory Box */}

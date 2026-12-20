@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../api/client';
-import { Plus, Shield, CheckCircle, RefreshCw } from 'lucide-react';
+import { Plus, Shield, CheckCircle, RefreshCw, SlidersHorizontal, X } from 'lucide-react';
+import { FeatureConfigPanel } from '../../components/FeatureConfigPanel';
+import { SortableTh, TableToolbar, useTableSort } from '../../components/TableControls';
 
 interface TenantItem {
   id: string;
@@ -17,6 +19,7 @@ interface TenantItem {
 
 export const SuperAdminDashboard: React.FC = () => {
   const [tenants, setTenants] = useState<TenantItem[]>([]);
+  const tenantsTable = useTableSort(tenants);
   const [isLoading, setIsLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
 
@@ -32,6 +35,18 @@ export const SuperAdminDashboard: React.FC = () => {
   const [adminFullName, setAdminFullName] = useState('');
   const [createError, setCreateError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [configTenant, setConfigTenant] = useState<TenantItem | null>(null);
+  const [configBranches, setConfigBranches] = useState<{ id: string; name: string; branchCode?: string }[]>([]);
+
+  const handleOpenTenantConfig = async (tenant: TenantItem) => {
+    setConfigTenant(tenant);
+    try {
+      const res = await api.get('/branches', { params: { tenantId: tenant.id } });
+      setConfigBranches(res.data || []);
+    } catch {
+      setConfigBranches([]);
+    }
+  };
 
   const fetchTenants = async () => {
     setIsLoading(true);
@@ -135,19 +150,29 @@ export const SuperAdminDashboard: React.FC = () => {
           <div className="p-8 text-center text-slate-500 text-sm">Loading tenants from database...</div>
         ) : (
           <div className="overflow-x-auto">
+            <TableToolbar
+              sort={tenantsTable.sort}
+              filterText={tenantsTable.filterText}
+              onFilterTextChange={tenantsTable.setFilterText}
+              placeholder="Quick filter tenants..."
+              totalCount={tenants.length}
+              filteredCount={tenantsTable.processedRows.length}
+              onClear={tenantsTable.clearSortAndFilter}
+            />
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-slate-500 text-[11px] uppercase tracking-wider border-b border-slate-200">
                 <tr>
-                  <th className="py-3 px-4">Business Name & Code</th>
-                  <th className="py-3 px-4">Industry Profile</th>
-                  <th className="py-3 px-4">Branches</th>
-                  <th className="py-3 px-4">Contact</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Onboarded At</th>
+                  <SortableTh label="Business Name & Code" sortKey="name" sort={tenantsTable.sort} onSort={tenantsTable.toggleSort} className="py-3 px-4" />
+                  <SortableTh label="Industry Profile" sortKey="profileType" sort={tenantsTable.sort} onSort={tenantsTable.toggleSort} className="py-3 px-4" />
+                  <SortableTh label="Branches" sortKey="branchesCount" sort={tenantsTable.sort} onSort={tenantsTable.toggleSort} className="py-3 px-4" />
+                  <SortableTh label="Contact" sortKey="contactEmail" sort={tenantsTable.sort} onSort={tenantsTable.toggleSort} className="py-3 px-4" />
+                  <SortableTh label="Status" sortKey="isActive" sort={tenantsTable.sort} onSort={tenantsTable.toggleSort} className="py-3 px-4" />
+                  <SortableTh label="Onboarded At" sortKey="createdAt" sort={tenantsTable.sort} onSort={tenantsTable.toggleSort} className="py-3 px-4" />
+                  <th className="py-3 px-4 text-right">Configure</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {tenants.map((t) => (
+                {tenantsTable.processedRows.map((t) => (
                   <tr key={t.id} className="hover:bg-slate-50/80 transition">
                     <td className="py-3.5 px-4">
                       <div className="font-semibold text-slate-900">{t.name}</div>
@@ -179,6 +204,16 @@ export const SuperAdminDashboard: React.FC = () => {
                     </td>
                     <td className="py-3.5 px-4 text-xs text-slate-500">
                       {new Date(t.createdAt).toLocaleDateString()}
+                    </td>
+                    <td className="py-3.5 px-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenTenantConfig(t)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition cursor-pointer"
+                      >
+                        <SlidersHorizontal className="w-3.5 h-3.5" />
+                        <span>Configure</span>
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -336,6 +371,33 @@ export const SuperAdminDashboard: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Centralized Tenant Feature Configuration Modal */}
+      {configTenant && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-slate-50 rounded-2xl max-w-5xl w-full p-5 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="w-5 h-5 text-indigo-600" />
+                <h3 className="text-base font-bold text-slate-900">
+                  Configure Features: {configTenant.name}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfigTenant(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <FeatureConfigPanel
+              tenantId={configTenant.id}
+              tenantName={configTenant.name}
+              branches={configBranches}
+            />
           </div>
         </div>
       )}
