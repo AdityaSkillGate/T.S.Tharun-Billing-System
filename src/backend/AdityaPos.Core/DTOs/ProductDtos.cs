@@ -94,6 +94,7 @@ public class ProductListItemDto
 {
     public Guid Id { get; set; }
     public string Name { get; set; } = string.Empty;
+    public string? AliasName { get; set; }
     public string Code { get; set; } = string.Empty;
     public string CategoryName { get; set; } = string.Empty;
     public string? BrandName { get; set; }
@@ -114,6 +115,7 @@ public class ProductDetailDto
     public Guid? BrandId { get; set; }
     public string? BrandName { get; set; }
     public string Name { get; set; } = string.Empty;
+    public string? AliasName { get; set; }
     public string Code { get; set; } = string.Empty;
     public string? Description { get; set; }
     public string? HsnCode { get; set; }
@@ -152,10 +154,44 @@ public class CreateProductRequest
     public Guid? SubCategoryId { get; set; }
     public Guid? BrandId { get; set; }
     public string Name { get; set; } = string.Empty;
+    public string? AliasName { get; set; }
     public string? Code { get; set; }
     public string? Description { get; set; }
     public string? HsnCode { get; set; }
     public List<CreateVariantRequest> Variants { get; set; } = new();
+}
+
+public class UpdateProductRequest
+{
+    public Guid CategoryId { get; set; }
+    public Guid? SubCategoryId { get; set; }
+    public Guid? BrandId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? AliasName { get; set; }
+    public string? Code { get; set; }
+    public string? Description { get; set; }
+    public string? HsnCode { get; set; }
+    public bool IsActive { get; set; } = true;
+    public List<UpdateVariantRequest> Variants { get; set; } = new();
+}
+
+public class UpdateVariantRequest
+{
+    public Guid? Id { get; set; } // Null for a newly added variant
+    public string VariantName { get; set; } = string.Empty;
+    public string? SKU { get; set; }
+    public string? PrimaryBarcode { get; set; }
+    public Guid UnitId { get; set; }
+    public Guid? TaxRateId { get; set; }
+    public string? Size { get; set; }
+    public string? Colour { get; set; }
+    public string? Model { get; set; }
+    public decimal PurchasePrice { get; set; }
+    public decimal SellingPrice { get; set; }
+    public decimal MRP { get; set; }
+    public decimal WholesalePrice { get; set; }
+    public decimal ReorderLevel { get; set; } = 5.0m;
+    public bool IsActive { get; set; } = true;
 }
 
 public class CreateVariantRequest
@@ -181,6 +217,7 @@ public class ProductLookupDto
     public Guid ProductId { get; set; }
     public Guid VariantId { get; set; }
     public string ProductName { get; set; } = string.Empty;
+    public string? AliasName { get; set; }
     public string VariantName { get; set; } = string.Empty;
     public string FullDisplayName => string.IsNullOrWhiteSpace(VariantName) ? ProductName : $"{ProductName} - {VariantName}";
     public string SKU { get; set; } = string.Empty;

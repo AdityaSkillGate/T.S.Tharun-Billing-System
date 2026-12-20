@@ -262,6 +262,8 @@ builder.Services.AddScoped<IExpenseAndCashService, ExpenseAndCashService>();
 builder.Services.AddScoped<IGstReportingService, GstReportingService>();
 builder.Services.AddScoped<IReportingService, ReportingService>();
 builder.Services.AddScoped<IExcelImportService, ExcelImportService>();
+builder.Services.AddScoped<IFeatureAccessService, FeatureAccessService>();
+builder.Services.AddScoped<BulkStockPriceService>();
 builder.Services.AddScoped<DatabaseSeeder>();
 builder.Services.AddHttpClient(RenderKeepAliveOptions.HttpClientName, client =>
 {

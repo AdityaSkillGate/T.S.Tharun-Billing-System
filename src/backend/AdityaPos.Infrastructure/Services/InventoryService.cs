@@ -280,12 +280,19 @@ public class InventoryService : IInventoryService, IStockService
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var s = search.Trim().ToLower();
-            query = query.Where(x =>
-                x.ProductVariant!.SKU.ToLower().Contains(s) ||
-                (x.ProductVariant.PrimaryBarcode != null && x.ProductVariant.PrimaryBarcode.ToLower().Contains(s)) ||
-                x.ProductVariant.Product!.Name.ToLower().Contains(s) ||
-                (x.ProductVariant.VariantName != null && x.ProductVariant.VariantName.ToLower().Contains(s)));
+            var tokens = search.Trim().ToLower().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            foreach (var token in tokens)
+            {
+                var s = token;
+                query = query.Where(x =>
+                    x.ProductVariant!.SKU.ToLower().Contains(s) ||
+                    (x.ProductVariant.PrimaryBarcode != null && x.ProductVariant.PrimaryBarcode.ToLower().Contains(s)) ||
+                    x.ProductVariant.Product!.Name.ToLower().Contains(s) ||
+                    (x.ProductVariant.Product.AliasName != null && x.ProductVariant.Product.AliasName.ToLower().Contains(s)) ||
+                    (x.ProductVariant.VariantName != null && x.ProductVariant.VariantName.ToLower().Contains(s)) ||
+                    (x.ProductVariant.Product.Brand != null && x.ProductVariant.Product.Brand.Name.ToLower().Contains(s)) ||
+                    (x.ProductVariant.Product.Category != null && x.ProductVariant.Product.Category.Name.ToLower().Contains(s)));
+            }
         }
 
         var stocks = await query.ToListAsync(cancellationToken);
@@ -316,6 +323,7 @@ public class InventoryService : IInventoryService, IStockService
                 ProductId = s.ProductId ?? variant?.ProductId,
                 ProductVariantId = s.ProductVariantId,
                 ProductName = product?.Name ?? string.Empty,
+                AliasName = product?.AliasName,
                 ProductCode = product?.Code ?? string.Empty,
                 VariantName = variant?.VariantName ?? string.Empty,
                 SKU = variant?.SKU ?? string.Empty,
@@ -383,12 +391,19 @@ public class InventoryService : IInventoryService, IStockService
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var s = search.Trim().ToLower();
-            variantQuery = variantQuery.Where(v =>
-                v.SKU.ToLower().Contains(s) ||
-                (v.PrimaryBarcode != null && v.PrimaryBarcode.ToLower().Contains(s)) ||
-                v.Product!.Name.ToLower().Contains(s) ||
-                (v.VariantName != null && v.VariantName.ToLower().Contains(s)));
+            var tokens = search.Trim().ToLower().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            foreach (var token in tokens)
+            {
+                var s = token;
+                variantQuery = variantQuery.Where(v =>
+                    v.SKU.ToLower().Contains(s) ||
+                    (v.PrimaryBarcode != null && v.PrimaryBarcode.ToLower().Contains(s)) ||
+                    v.Product!.Name.ToLower().Contains(s) ||
+                    (v.Product.AliasName != null && v.Product.AliasName.ToLower().Contains(s)) ||
+                    (v.VariantName != null && v.VariantName.ToLower().Contains(s)) ||
+                    (v.Product.Brand != null && v.Product.Brand.Name.ToLower().Contains(s)) ||
+                    (v.Product.Category != null && v.Product.Category.Name.ToLower().Contains(s)));
+            }
         }
 
         var variants = await variantQuery.OrderBy(v => v.Product!.Name).ThenBy(v => v.VariantName).ToListAsync(cancellationToken);
@@ -458,6 +473,7 @@ public class InventoryService : IInventoryService, IStockService
             {
                 ProductId = variant.ProductId,
                 ProductName = product?.Name ?? string.Empty,
+                AliasName = product?.AliasName,
                 ProductCode = product?.Code ?? string.Empty,
                 CategoryName = product?.Category?.Name ?? string.Empty,
                 BrandName = product?.Brand?.Name ?? string.Empty,

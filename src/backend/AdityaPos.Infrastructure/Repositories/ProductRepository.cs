@@ -42,6 +42,7 @@ public class ProductRepository : Repository<Product>, IProductRepository
             var term = search.Trim().ToLower();
             query = query.Where(p =>
                 p.Name.ToLower().Contains(term) ||
+                (p.AliasName != null && p.AliasName.ToLower().Contains(term)) ||
                 p.Code.ToLower().Contains(term) ||
                 p.Variants.Any(v => v.SKU.ToLower().Contains(term) || (v.PrimaryBarcode != null && v.PrimaryBarcode.Contains(term))));
         }
@@ -55,6 +56,7 @@ public class ProductRepository : Repository<Product>, IProductRepository
             {
                 Id = p.Id,
                 Name = p.Name,
+                AliasName = p.AliasName,
                 Code = p.Code,
                 CategoryName = p.Category != null ? p.Category.Name : "",
                 BrandName = p.Brand != null ? p.Brand.Name : null,
@@ -96,6 +98,7 @@ public class ProductRepository : Repository<Product>, IProductRepository
             BrandId = product.BrandId,
             BrandName = product.Brand?.Name,
             Name = product.Name,
+            AliasName = product.AliasName,
             Code = product.Code,
             Description = product.Description,
             HsnCode = product.HsnCode,
@@ -168,6 +171,7 @@ public class ProductRepository : Repository<Product>, IProductRepository
                     ProductId = exactBarcodeMatch.ProductId,
                     VariantId = exactBarcodeMatch.Id,
                     ProductName = exactBarcodeMatch.Product.Name,
+                    AliasName = exactBarcodeMatch.Product.AliasName,
                     VariantName = exactBarcodeMatch.VariantName,
                     SKU = exactBarcodeMatch.SKU,
                     Barcode = exactBarcodeMatch.PrimaryBarcode,
@@ -193,6 +197,7 @@ public class ProductRepository : Repository<Product>, IProductRepository
                 v.Product != null && v.Product.IsActive && !v.Product.IsDeleted &&
                 (v.SKU.ToLower().Contains(lowerTerm) ||
                 v.Product.Name.ToLower().Contains(lowerTerm) ||
+                (v.Product.AliasName != null && v.Product.AliasName.ToLower().Contains(lowerTerm)) ||
                 v.Product.Code.ToLower().Contains(lowerTerm) ||
                 v.VariantName.ToLower().Contains(lowerTerm) ||
                 (v.Product.Brand != null && v.Product.Brand.Name.ToLower().Contains(lowerTerm)) ||
@@ -204,6 +209,7 @@ public class ProductRepository : Repository<Product>, IProductRepository
                 ProductId = v.ProductId,
                 VariantId = v.Id,
                 ProductName = v.Product != null ? v.Product.Name : "",
+                AliasName = v.Product != null ? v.Product.AliasName : null,
                 VariantName = v.VariantName,
                 SKU = v.SKU,
                 Barcode = v.PrimaryBarcode,
@@ -271,5 +277,13 @@ public class ProductRepository : Repository<Product>, IProductRepository
     public async Task AddBarcodeAsync(ProductBarcode barcode, CancellationToken cancellationToken = default)
     {
         await _context.ProductBarcodes.AddAsync(barcode, cancellationToken);
+    }
+
+    public async Task<Product?> GetProductWithVariantsForUpdateAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        return await _context.Products
+            .Include(p => p.Variants)
+                .ThenInclude(v => v.Barcodes)
+            .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
     }
 }

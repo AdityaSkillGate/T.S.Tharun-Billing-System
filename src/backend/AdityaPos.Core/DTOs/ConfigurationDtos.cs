@@ -155,3 +155,42 @@ public class DatabaseCleanupResultDto
     public decimal FreedEstimatedKb { get; set; }
     public DatabaseStorageStatusDto Storage { get; set; } = new();
 }
+
+public class FeatureDefinitionDto
+{
+    public string Key { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
+    public string Label { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public bool DefaultEnabled { get; set; } = true;
+    public bool IsSuggested { get; set; } = false;
+    public bool GlobalEnabled { get; set; } = true;
+    public bool EffectiveEnabled { get; set; } = true;
+    public bool HasBranchOverride { get; set; } = false;
+}
+
+public class BranchFeatureMatrixDto
+{
+    public Guid TenantId { get; set; }
+    public Guid? BranchId { get; set; }
+    public string? BranchName { get; set; }
+    public List<FeatureDefinitionDto> Features { get; set; } = new();
+}
+
+public class FeatureToggleItemRequest
+{
+    public string FeatureKey { get; set; } = string.Empty;
+    public bool? IsEnabled { get; set; } // null removes branch override (inherit global default)
+}
+
+public class UpdateBranchFeatureSettingsRequest
+{
+    public Guid? BranchId { get; set; } // null = global default for all branches
+    public List<FeatureToggleItemRequest> Features { get; set; } = new();
+}
+
+public class EffectiveFeaturesDto
+{
+    public Guid? BranchId { get; set; }
+    public Dictionary<string, bool> Features { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+}

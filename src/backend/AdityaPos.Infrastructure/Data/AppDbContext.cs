@@ -36,6 +36,7 @@ public class AppDbContext : DbContext
     public DbSet<TenantTaxSetting> TenantTaxSettings => Set<TenantTaxSetting>();
     public DbSet<TenantBranding> TenantBrandings => Set<TenantBranding>();
     public DbSet<TenantInventorySetting> TenantInventorySettings => Set<TenantInventorySetting>();
+    public DbSet<BranchFeatureSetting> BranchFeatureSettings => Set<BranchFeatureSetting>();
 
     // Product Catalogue DbSets
     public DbSet<Category> Categories => Set<Category>();
@@ -1247,6 +1248,26 @@ public class AppDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(l => l.BranchId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // BranchFeatureSetting configuration
+        modelBuilder.Entity<BranchFeatureSetting>(entity =>
+        {
+            entity.Property(f => f.FeatureKey).HasMaxLength(100).IsRequired();
+            entity.HasIndex(f => new { f.TenantId, f.BranchId, f.FeatureKey });
+            entity.HasOne(f => f.Tenant)
+                .WithMany()
+                .HasForeignKey(f => f.TenantId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(f => f.Branch)
+                .WithMany()
+                .HasForeignKey(f => f.BranchId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Product>(entity =>
+        {
+            entity.Property(p => p.AliasName).HasMaxLength(200);
         });
 
         // Apply Global Query Filters for ITenantScoped and Soft Delete

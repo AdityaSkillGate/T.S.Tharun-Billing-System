@@ -885,4 +885,86 @@ public class SalesAndBillingTests
         Assert.Equal("331009988999", updated.EWayBillNumber);
         Assert.Equal("TN-76-CD-9999", updated.VehicleDetails);
     }
+
+    [Fact]
+    public async Task CheckoutAndUpdateSale_GstTaxInvoice_WithZeroCollectedAmount_PreservesFullGstAndBalanceDue()
+    {
+        using var context = CreateDbContext();
+        var inventoryService = new InventoryService(context, _tenantService);
+        var saleService = new SaleService(context, _tenantService, inventoryService);
+
+        var variant = await CreateProductVariantAsync(context, sellingPrice: 250m, stockQty: 100m);
+        var customer = new Customer
+        {
+            TenantId = _tenantId,
+            Name = "Regular Delivery Customer",
+            Phone = "9876543210",
+            CreditLimit = 50000m,
+            CreditDays = 30
+        };
+        context.Customers.Add(customer);
+        await context.SaveChangesAsync();
+
+        // Act 1: Cash mode with explicit 0 collected payment (goods dispatched first, delivery boy collects later)
+        var created = await saleService.CheckoutSaleAsync(new CheckoutSaleRequest
+        {
+            BranchId = _branchId,
+            CustomerId = customer.Id,
+            CustomerName = customer.Name,
+            DocumentType = DocumentType.GstTaxInvoice,
+            PrimaryPaymentMethod = PaymentMethodType.Cash,
+            PaidAmount = 0m,
+            Payments = new List<SalePaymentRequest>
+            {
+                new() { PaymentMethod = PaymentMethodType.Cash, Amount = 0m }
+            },
+            Items = new List<CheckoutSaleItemRequest>
+            {
+                new() { ProductVariantId = variant.Id, Quantity = 25m, UnitPrice = 250m }
+            }
+        }, _cashierId);
+
+        Assert.Equal(6250m, created.GrandTotal);
+        Assert.Equal(0m, created.PaidAmount);
+        Assert.Equal(6250m, created.BalanceDue);
+        Assert.Equal(5296.61m, created.TaxableAmount);
+        Assert.Equal(476.70m, created.CgstAmount);
+        Assert.Equal(476.69m, created.SgstAmount);
+        Assert.Equal(953.39m, created.TotalTaxAmount);
+
+        var fetched = await saleService.GetSaleByIdAsync(created.Id);
+        Assert.Equal(953.39m, fetched.TotalTaxAmount);
+        Assert.Equal(18m, fetched.Items.First().TaxRatePercentage);
+
+        // Act 2: Edit/Update bill still with 0 collected amount
+        var updated = await saleService.UpdateSaleAsync(created.Id, new CheckoutSaleRequest
+        {
+            BranchId = _branchId,
+            CustomerId = customer.Id,
+            CustomerName = customer.Name,
+            DocumentType = DocumentType.GstTaxInvoice,
+            PrimaryPaymentMethod = PaymentMethodType.Cash,
+            PaidAmount = 0m,
+            Payments = new List<SalePaymentRequest>
+            {
+                new() { PaymentMethod = PaymentMethodType.Cash, Amount = 0m }
+            },
+            Items = new List<CheckoutSaleItemRequest>
+            {
+                new() { ProductVariantId = variant.Id, Quantity = 25m, UnitPrice = 250m }
+            }
+        }, _cashierId);
+
+        Assert.Equal(created.InvoiceNumber, updated.InvoiceNumber);
+        Assert.Equal(0m, updated.PaidAmount);
+        Assert.Equal(6250m, updated.BalanceDue);
+        Assert.Equal(5296.61m, updated.TaxableAmount);
+        Assert.Equal(953.39m, updated.TotalTaxAmount);
+        Assert.Equal(9m, updated.Items.First().CgstPercentage);
+        Assert.Equal(9m, updated.Items.First().SgstPercentage);
+
+        // Assert Customer Khata AR balance equals unpaid invoice total
+        var updatedCustomer = await context.Customers.FirstAsync(c => c.Id == customer.Id);
+        Assert.Equal(6250m, updatedCustomer.OutstandingBalance);
+    }
 }

@@ -22,6 +22,7 @@ public class SaleService : ISaleService, IBillingService
     private readonly ICustomerRepository _customerRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ICompanyBranchAuthorizationService? _authService;
+    private readonly IFeatureAccessService? _featureAccessService;
 
     // Full DI Constructor supporting the Repository Pattern
     public SaleService(
@@ -31,7 +32,8 @@ public class SaleService : ISaleService, IBillingService
         ISaleRepository saleRepository,
         ICustomerRepository customerRepository,
         IUnitOfWork unitOfWork,
-        ICompanyBranchAuthorizationService? authService = null)
+        ICompanyBranchAuthorizationService? authService = null,
+        IFeatureAccessService? featureAccessService = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _currentTenantService = currentTenantService ?? throw new ArgumentNullException(nameof(currentTenantService));
@@ -40,6 +42,7 @@ public class SaleService : ISaleService, IBillingService
         _customerRepository = customerRepository ?? throw new ArgumentNullException(nameof(customerRepository));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
         _authService = authService;
+        _featureAccessService = featureAccessService;
     }
 
     // Backward-compatible constructor for unit tests
@@ -429,6 +432,11 @@ public class SaleService : ISaleService, IBillingService
             await _authService.EnsureBranchAccessAsync(userId, sale.BranchId, cancellationToken);
         }
 
+        if (_featureAccessService != null)
+        {
+            await _featureAccessService.EnsureEnabledAsync(tenantId, sale.BranchId, "bill.edit", cancellationToken);
+        }
+
         var branch = sale.Branch
             ?? await _context.Branches.FirstOrDefaultAsync(b => b.Id == sale.BranchId, cancellationToken)
             ?? throw new KeyNotFoundException($"Branch {sale.BranchId} not found.");
@@ -521,7 +529,7 @@ public class SaleService : ISaleService, IBillingService
                         BranchId = sale.BranchId,
                         SaleId = sale.Id,
                         EntryType = ReceivableEntryType.AdjustmentCredit,
-                        EntryDate = DateTime.UtcNow,
+                        EntryDate = sale.InvoiceDate,
                         ReferenceNumber = sale.InvoiceNumber,
                         DebitAmount = 0m,
                         CreditAmount = sale.BalanceDue,
@@ -702,7 +710,7 @@ public class SaleService : ISaleService, IBillingService
                         BranchId = sale.BranchId,
                         SaleId = sale.Id,
                         EntryType = ReceivableEntryType.InvoiceDebit,
-                        EntryDate = DateTime.UtcNow,
+                        EntryDate = sale.InvoiceDate,
                         ReferenceNumber = sale.InvoiceNumber,
                         DebitAmount = sale.BalanceDue,
                         CreditAmount = 0m,

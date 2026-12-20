@@ -58,16 +58,25 @@ public class CategoriesController : ControllerBase
         var tenantId = _currentUserService.TenantId;
         if (!tenantId.HasValue) return BadRequest(new { message = "No active tenant." });
 
-        if (await _context.Categories.AnyAsync(c => c.Code.ToLower() == request.Code.ToLower()))
+        var name = (request.Name ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(name)) return BadRequest(new { message = "Category name is required." });
+
+        var code = string.IsNullOrWhiteSpace(request.Code)
+            ? BuildShortCode(name, "CAT")
+            : request.Code.Trim().ToUpperInvariant();
+
+        if (await _context.Categories.AnyAsync(c => c.Code.ToLower() == code.ToLower()))
         {
-            return BadRequest(new { message = $"Category code '{request.Code}' already exists." });
+            code = $"{code}-{Guid.NewGuid().ToString()[..3].ToUpperInvariant()}";
+            if (!string.IsNullOrWhiteSpace(request.Code))
+                return BadRequest(new { message = $"Category code '{request.Code}' already exists." });
         }
 
         var category = new Category
         {
             TenantId = tenantId.Value,
-            Name = request.Name,
-            Code = request.Code.ToUpper(),
+            Name = name,
+            Code = code,
             Description = request.Description,
             IsActive = true
         };
@@ -113,6 +122,13 @@ public class CategoriesController : ControllerBase
             IsActive = subCategory.IsActive
         });
     }
+
+    private static string BuildShortCode(string name, string fallback)
+    {
+        var cleaned = new string(name.ToUpperInvariant().Where(char.IsLetterOrDigit).ToArray());
+        if (string.IsNullOrWhiteSpace(cleaned)) return $"{fallback}-{Guid.NewGuid().ToString()[..4].ToUpperInvariant()}";
+        return cleaned.Length > 10 ? cleaned[..10] : cleaned;
+    }
 }
 
 [ApiController]
@@ -156,16 +172,27 @@ public class BrandsController : ControllerBase
         var tenantId = _currentUserService.TenantId;
         if (!tenantId.HasValue) return BadRequest(new { message = "No active tenant." });
 
-        if (await _context.Brands.AnyAsync(b => b.Code.ToLower() == request.Code.ToLower()))
+        var name = (request.Name ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(name)) return BadRequest(new { message = "Brand name is required." });
+
+        var code = string.IsNullOrWhiteSpace(request.Code)
+            ? new string(name.ToUpperInvariant().Where(char.IsLetterOrDigit).ToArray())
+            : request.Code.Trim().ToUpperInvariant();
+        if (string.IsNullOrWhiteSpace(code)) code = $"BRD{Guid.NewGuid().ToString()[..4].ToUpperInvariant()}";
+        if (code.Length > 12) code = code[..12];
+
+        if (await _context.Brands.AnyAsync(b => b.Code.ToLower() == code.ToLower()))
         {
-            return BadRequest(new { message = $"Brand code '{request.Code}' already exists." });
+            if (!string.IsNullOrWhiteSpace(request.Code))
+                return BadRequest(new { message = $"Brand code '{request.Code}' already exists." });
+            code = $"{code[..Math.Min(code.Length, 8)]}{Guid.NewGuid().ToString()[..3].ToUpperInvariant()}";
         }
 
         var brand = new Brand
         {
             TenantId = tenantId.Value,
-            Name = request.Name,
-            Code = request.Code.ToUpper(),
+            Name = name,
+            Code = code,
             Description = request.Description,
             IsActive = true
         };
@@ -226,12 +253,21 @@ public class UnitsController : ControllerBase
         var tenantId = _currentUserService.TenantId;
         if (!tenantId.HasValue) return BadRequest(new { message = "No active tenant." });
 
+        var name = (request.Name ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(name)) return BadRequest(new { message = "Unit name is required." });
+
+        var symbol = string.IsNullOrWhiteSpace(request.Symbol) ? name : request.Symbol.Trim();
+        var code = string.IsNullOrWhiteSpace(request.Code)
+            ? new string(symbol.ToUpperInvariant().Where(char.IsLetterOrDigit).ToArray())
+            : request.Code.Trim().ToUpperInvariant();
+        if (string.IsNullOrWhiteSpace(code)) code = $"U{Guid.NewGuid().ToString()[..4].ToUpperInvariant()}";
+
         var unit = new Unit
         {
             TenantId = tenantId.Value,
-            Name = request.Name,
-            Code = request.Code.ToUpper(),
-            Symbol = request.Symbol,
+            Name = name,
+            Code = code,
+            Symbol = symbol,
             AllowDecimals = request.AllowDecimals,
             DecimalPlaces = request.DecimalPlaces,
             IsActive = true

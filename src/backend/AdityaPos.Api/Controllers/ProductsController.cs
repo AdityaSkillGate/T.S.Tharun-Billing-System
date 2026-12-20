@@ -11,10 +11,17 @@ namespace AdityaPos.Api.Controllers;
 public class ProductsController : ControllerBase
 {
     private readonly IProductService _productService;
+    private readonly IFeatureAccessService? _featureAccessService;
+    private readonly ICurrentUserService? _currentUserService;
 
-    public ProductsController(IProductService productService)
+    public ProductsController(
+        IProductService productService,
+        IFeatureAccessService? featureAccessService = null,
+        ICurrentUserService? currentUserService = null)
     {
         _productService = productService ?? throw new ArgumentNullException(nameof(productService));
+        _featureAccessService = featureAccessService;
+        _currentUserService = currentUserService;
     }
 
     [HttpGet]
@@ -57,8 +64,16 @@ public class ProductsController : ControllerBase
     {
         try
         {
+            if (_featureAccessService != null && _currentUserService?.TenantId != null)
+            {
+                await _featureAccessService.EnsureEnabledAsync(_currentUserService.TenantId.Value, _currentUserService.BranchId, "product.create", cancellationToken);
+            }
             var created = await _productService.CreateProductAsync(request, cancellationToken);
             return CreatedAtAction(nameof(GetProduct), new { id = created.Id }, created);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
         }
         catch (ArgumentException ex)
         {
@@ -71,6 +86,59 @@ public class ProductsController : ControllerBase
         catch (Exception ex)
         {
             return StatusCode(500, new { message = "Failed to create product", error = ex.Message });
+        }
+    }
+
+    [HttpPut("{id:guid}")]
+    public async Task<ActionResult<ProductDetailDto>> UpdateProduct(Guid id, [FromBody] UpdateProductRequest request, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            if (_featureAccessService != null && _currentUserService?.TenantId != null)
+            {
+                await _featureAccessService.EnsureEnabledAsync(_currentUserService.TenantId.Value, _currentUserService.BranchId, "product.edit", cancellationToken);
+            }
+            var updated = await _productService.UpdateProductAsync(id, request, cancellationToken);
+            return Ok(updated);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new { message = "Failed to update product", error = ex.Message });
+        }
+    }
+
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> DeleteProduct(Guid id, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            if (_featureAccessService != null && _currentUserService?.TenantId != null)
+            {
+                await _featureAccessService.EnsureEnabledAsync(_currentUserService.TenantId.Value, _currentUserService.BranchId, "product.delete", cancellationToken);
+            }
+            var deleted = await _productService.DeleteProductAsync(id, cancellationToken);
+            if (!deleted) return NotFound(new { message = "Product not found." });
+            return Ok(new { message = "Product deleted successfully." });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
         }
     }
 }

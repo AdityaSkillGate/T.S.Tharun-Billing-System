@@ -97,6 +97,18 @@ public class EstimatesController : ControllerBase
         });
     }
 
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> DeleteEstimate(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        return await ExecuteAsync(async () =>
+        {
+            await _estimateService.DeleteEstimateAsync(id, RequireUserId(), cancellationToken);
+            return Ok(new { message = "Estimate deleted successfully." });
+        });
+    }
+
     [HttpPost("{id:guid}/send")]
     public async Task<IActionResult> MarkSent(
         Guid id,

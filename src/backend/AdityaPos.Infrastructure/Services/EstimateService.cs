@@ -20,17 +20,20 @@ public class EstimateService : IEstimateService
     private readonly ICurrentTenantService _currentTenantService;
     private readonly ICompanyBranchAuthorizationService _authService;
     private readonly ISaleService _saleService;
+    private readonly IFeatureAccessService? _featureAccessService;
 
     public EstimateService(
         AppDbContext context,
         ICurrentTenantService currentTenantService,
         ICompanyBranchAuthorizationService authService,
-        ISaleService saleService)
+        ISaleService saleService,
+        IFeatureAccessService? featureAccessService = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _currentTenantService = currentTenantService ?? throw new ArgumentNullException(nameof(currentTenantService));
         _authService = authService ?? throw new ArgumentNullException(nameof(authService));
         _saleService = saleService ?? throw new ArgumentNullException(nameof(saleService));
+        _featureAccessService = featureAccessService;
     }
 
     private Guid RequireTenantId() =>
@@ -388,6 +391,33 @@ public class EstimateService : IEstimateService
 
         await _context.SaveChangesAsync(cancellationToken);
         return await GetEstimateByIdAsync(estimate.Id, userId, cancellationToken);
+    }
+
+    public async Task DeleteEstimateAsync(Guid id, Guid userId, CancellationToken cancellationToken = default)
+    {
+        var tenantId = RequireTenantId();
+        var estimate = await _context.Estimates
+            .FirstOrDefaultAsync(e => e.Id == id && e.TenantId == tenantId, cancellationToken)
+            ?? throw new KeyNotFoundException($"Estimate {id} not found.");
+
+        await _authService.EnsureBranchAccessAsync(userId, estimate.BranchId, cancellationToken);
+
+        if (_featureAccessService != null)
+        {
+            await _featureAccessService.EnsureEnabledAsync(tenantId, estimate.BranchId, "estimate.delete", cancellationToken);
+        }
+
+        if (estimate.Status == EstimateStatus.Converted || estimate.ConvertedSaleId.HasValue)
+        {
+            throw new InvalidOperationException("Converted estimates cannot be deleted because an invoice has already been generated.");
+        }
+
+        // Soft-delete hides this estimate from all lists, searches, details, reports, and exports.
+        // Estimates never deduct stock, so no inventory reversal is needed.
+        estimate.IsDeleted = true;
+        estimate.UpdatedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<EstimateDto> MarkSentAsync(Guid id, string? notes, Guid userId, CancellationToken cancellationToken = default)

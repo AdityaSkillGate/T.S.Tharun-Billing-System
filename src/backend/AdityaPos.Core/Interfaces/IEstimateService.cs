@@ -27,6 +27,8 @@ public interface IEstimateService
 
     Task<EstimateDto> UpdateDraftEstimateAsync(Guid id, CreateOrUpdateEstimateRequest request, Guid userId, CancellationToken cancellationToken = default);
 
+    Task DeleteEstimateAsync(Guid id, Guid userId, CancellationToken cancellationToken = default);
+
     Task<EstimateDto> MarkSentAsync(Guid id, string? notes, Guid userId, CancellationToken cancellationToken = default);
 
     Task<EstimateDto> AcceptEstimateAsync(Guid id, string? notes, Guid userId, CancellationToken cancellationToken = default);

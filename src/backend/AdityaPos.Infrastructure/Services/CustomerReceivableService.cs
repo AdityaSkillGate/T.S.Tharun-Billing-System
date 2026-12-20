@@ -1,4 +1,5 @@
 using AdityaPos.Core.DTOs;
+using AdityaPos.Core.Entities.Organization;
 using AdityaPos.Core.Entities.Sales;
 using AdityaPos.Core.Enums;
 using AdityaPos.Core.Interfaces;
@@ -45,6 +46,12 @@ public class CustomerReceivableService : ICustomerReceivableService
             .Where(c => c.TenantId == tenantId)
             .ToListAsync(cancellationToken);
 
+        var branches = await _context.Branches
+            .Include(b => b.Company)
+            .Where(b => b.TenantId == tenantId && b.IsActive)
+            .OrderBy(b => b.Name)
+            .ToListAsync(cancellationToken);
+
         var now = DateTime.UtcNow;
         var totalOverdue = openSales
             .Where(s => s.DueDate.HasValue && s.DueDate.Value < now)
@@ -82,6 +89,33 @@ public class CustomerReceivableService : ICustomerReceivableService
             }
         }
 
+        var branchBalances = new List<CustomerBranchBalanceDto>();
+        foreach (var br in branches)
+        {
+            var brOpenSales = openSales.Where(s => s.BranchId == br.Id).ToList();
+            var brOutstanding = brOpenSales.Sum(s => s.BalanceDue);
+            var brOverdue = brOpenSales
+                .Where(s => s.DueDate.HasValue && s.DueDate.Value < now)
+                .Sum(s => s.BalanceDue);
+            var brUnallocated = activePayments
+                .Where(p => p.BranchId == br.Id)
+                .Sum(p => p.UnallocatedAmount);
+
+            var comp = br.Company;
+            branchBalances.Add(new CustomerBranchBalanceDto
+            {
+                BranchId = br.Id,
+                BranchName = br.Name,
+                BranchCode = br.BranchCode,
+                CompanyId = br.CompanyId,
+                CompanyName = comp?.TradeName ?? comp?.LegalName ?? string.Empty,
+                CompanyGstin = comp?.GSTIN,
+                OutstandingBalance = brOutstanding,
+                OverdueBalance = brOverdue,
+                UnallocatedAdvance = brUnallocated
+            });
+        }
+
         var creditStatus = CustomerCreditStatus.GoodStanding;
         if (customer.IsCreditBlocked)
         {
@@ -111,7 +145,8 @@ public class CustomerReceivableService : ICustomerReceivableService
             TotalOverdueBalance = totalOverdue,
             UnallocatedAdvanceBalance = totalUnallocated,
             NetReceivableBalance = customer.OutstandingBalance - totalUnallocated,
-            CompanyBalances = companyBalances
+            CompanyBalances = companyBalances,
+            BranchBalances = branchBalances
         };
     }
 
@@ -120,6 +155,7 @@ public class CustomerReceivableService : ICustomerReceivableService
         DateTime? fromDate = null,
         DateTime? toDate = null,
         Guid? companyId = null,
+        Guid? branchId = null,
         CancellationToken cancellationToken = default)
     {
         var tenantId = RequireTenantId();
@@ -128,12 +164,19 @@ public class CustomerReceivableService : ICustomerReceivableService
             .Include(l => l.Customer)
             .Include(l => l.Company)
             .Include(l => l.Branch)
+            .Include(l => l.Sale)
+            .Include(l => l.CustomerPayment)
             .Include(l => l.CreatedByUser)
             .Where(l => l.CustomerId == customerId && l.TenantId == tenantId);
 
         if (companyId.HasValue && companyId.Value != Guid.Empty)
         {
             query = query.Where(l => l.CompanyId == companyId.Value);
+        }
+
+        if (branchId.HasValue && branchId.Value != Guid.Empty)
+        {
+            query = query.Where(l => l.BranchId == branchId.Value);
         }
 
         if (fromDate.HasValue)
@@ -166,6 +209,10 @@ public class CustomerReceivableService : ICustomerReceivableService
             EntryType = l.EntryType,
             EntryTypeName = FormatEntryTypeName(l.EntryType),
             EntryDate = l.EntryDate,
+            InvoiceDate = l.Sale?.InvoiceDate,
+            PaymentMethodName = l.CustomerPayment != null
+                ? l.CustomerPayment.PaymentMethod.ToString()
+                : (l.Sale != null ? l.Sale.PrimaryPaymentMethod.ToString() : null),
             ReferenceNumber = l.ReferenceNumber,
             DebitAmount = l.DebitAmount,
             CreditAmount = l.CreditAmount,
@@ -179,6 +226,7 @@ public class CustomerReceivableService : ICustomerReceivableService
     public async Task<List<CustomerOutstandingInvoiceDto>> GetCustomerOutstandingInvoicesAsync(
         Guid customerId,
         Guid? companyId = null,
+        Guid? branchId = null,
         CancellationToken cancellationToken = default)
     {
         var tenantId = RequireTenantId();
@@ -193,6 +241,11 @@ public class CustomerReceivableService : ICustomerReceivableService
         if (companyId.HasValue && companyId.Value != Guid.Empty)
         {
             query = query.Where(s => s.CompanyId == companyId.Value || (s.Branch != null && s.Branch.CompanyId == companyId.Value));
+        }
+
+        if (branchId.HasValue && branchId.Value != Guid.Empty)
+        {
+            query = query.Where(s => s.BranchId == branchId.Value);
         }
 
         var sales = await query
@@ -541,9 +594,11 @@ public class CustomerReceivableService : ICustomerReceivableService
 
     public async Task<CustomerStatementDto> GetCustomerStatementAsync(
         Guid customerId,
-        Guid companyId,
-        DateTime startDate,
-        DateTime endDate,
+        Guid? companyId,
+        DateTime? startDate,
+        DateTime? endDate,
+        Guid? branchId = null,
+        bool isLifetime = false,
         CancellationToken cancellationToken = default)
     {
         var tenantId = RequireTenantId();
@@ -552,22 +607,80 @@ public class CustomerReceivableService : ICustomerReceivableService
             .FirstOrDefaultAsync(c => c.Id == customerId && c.TenantId == tenantId, cancellationToken)
             ?? throw new KeyNotFoundException($"Customer {customerId} not found.");
 
-        var company = await _context.Companies
-            .FirstOrDefaultAsync(c => c.Id == companyId && c.TenantId == tenantId, cancellationToken)
-            ?? throw new KeyNotFoundException($"Company {companyId} not found.");
+        Branch? branch = null;
+        Company? company = null;
 
-        // Opening balance calculation: sum of (debits - credits) before startDate
-        var priorEntries = await _context.CustomerReceivableLedgers
-            .Where(l => l.CustomerId == customerId && l.CompanyId == companyId && l.TenantId == tenantId && l.EntryDate < startDate)
-            .ToListAsync(cancellationToken);
+        if (branchId.HasValue && branchId.Value != Guid.Empty)
+        {
+            branch = await _context.Branches
+                .Include(b => b.Company)
+                .FirstOrDefaultAsync(b => b.Id == branchId.Value && b.TenantId == tenantId, cancellationToken)
+                ?? throw new KeyNotFoundException($"Branch {branchId} not found.");
+            company = branch.Company;
+        }
+        else if (companyId.HasValue && companyId.Value != Guid.Empty)
+        {
+            company = await _context.Companies
+                .FirstOrDefaultAsync(c => c.Id == companyId.Value && c.TenantId == tenantId, cancellationToken)
+                ?? throw new KeyNotFoundException($"Company {companyId} not found.");
+        }
+        else
+        {
+            company = await _context.Companies
+                .Where(c => c.TenantId == tenantId)
+                .OrderBy(c => c.LegalName)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
 
-        var openingBalance = priorEntries.Sum(l => l.DebitAmount - l.CreditAmount);
+        var baseQuery = _context.CustomerReceivableLedgers
+            .Include(l => l.Sale)
+            .Include(l => l.CustomerPayment)
+            .Include(l => l.Branch)
+            .Include(l => l.Company)
+            .Where(l => l.CustomerId == customerId && l.TenantId == tenantId);
 
-        var periodEntries = await _context.CustomerReceivableLedgers
-            .Where(l => l.CustomerId == customerId && l.CompanyId == companyId && l.TenantId == tenantId && l.EntryDate >= startDate && l.EntryDate <= endDate)
-            .OrderBy(l => l.EntryDate)
-            .ThenBy(l => l.CreatedAt)
-            .ToListAsync(cancellationToken);
+        if (branch != null)
+        {
+            baseQuery = baseQuery.Where(l => l.BranchId == branch.Id);
+        }
+        else if (companyId.HasValue && companyId.Value != Guid.Empty)
+        {
+            baseQuery = baseQuery.Where(l => l.CompanyId == companyId.Value);
+        }
+
+        decimal openingBalance = 0m;
+        List<CustomerReceivableLedger> periodEntries;
+        DateTime effectiveStart;
+        DateTime effectiveEnd = endDate ?? DateTime.UtcNow;
+
+        if (isLifetime || !startDate.HasValue)
+        {
+            periodEntries = await baseQuery
+                .OrderBy(l => l.EntryDate)
+                .ThenBy(l => l.CreatedAt)
+                .ToListAsync(cancellationToken);
+
+            effectiveStart = periodEntries.Any()
+                ? periodEntries.Min(e => e.Sale?.InvoiceDate ?? e.EntryDate)
+                : DateTime.UtcNow;
+            effectiveEnd = periodEntries.Any()
+                ? periodEntries.Max(e => e.Sale?.InvoiceDate ?? e.EntryDate)
+                : DateTime.UtcNow;
+        }
+        else
+        {
+            effectiveStart = startDate.Value;
+            var priorEntries = await baseQuery
+                .Where(l => l.EntryDate < effectiveStart)
+                .ToListAsync(cancellationToken);
+            openingBalance = priorEntries.Sum(l => l.DebitAmount - l.CreditAmount);
+
+            periodEntries = await baseQuery
+                .Where(l => l.EntryDate >= effectiveStart && l.EntryDate <= effectiveEnd)
+                .OrderBy(l => l.EntryDate)
+                .ThenBy(l => l.CreatedAt)
+                .ToListAsync(cancellationToken);
+        }
 
         var statementLines = new List<CustomerStatementLineDto>();
         var currentRunningBalance = openingBalance;
@@ -575,11 +688,20 @@ public class CustomerReceivableService : ICustomerReceivableService
         foreach (var entry in periodEntries)
         {
             currentRunningBalance += (entry.DebitAmount - entry.CreditAmount);
+            var effectiveDate = entry.Sale?.InvoiceDate ?? entry.EntryDate;
+            var paymentMethodName = entry.CustomerPayment != null
+                ? entry.CustomerPayment.PaymentMethod.ToString()
+                : (entry.Sale != null ? entry.Sale.PrimaryPaymentMethod.ToString() : null);
+
             statementLines.Add(new CustomerStatementLineDto
             {
-                Date = entry.EntryDate,
+                Date = effectiveDate,
+                InvoiceDate = entry.Sale?.InvoiceDate,
                 ReferenceNumber = entry.ReferenceNumber,
                 TransactionType = FormatEntryTypeName(entry.EntryType),
+                PaymentMethodName = paymentMethodName,
+                BranchName = entry.Branch?.Name,
+                CompanyName = entry.Company?.TradeName ?? entry.Company?.LegalName,
                 Description = entry.Description,
                 Debit = entry.DebitAmount,
                 Credit = entry.CreditAmount,
@@ -591,9 +713,19 @@ public class CustomerReceivableService : ICustomerReceivableService
         var totalCredits = periodEntries.Sum(e => e.CreditAmount);
         var closingBalance = openingBalance + totalDebits - totalCredits;
 
-        var outstandingInvoices = await GetCustomerOutstandingInvoicesAsync(customerId, companyId, cancellationToken);
+        var outstandingInvoices = await GetCustomerOutstandingInvoicesAsync(
+            customerId,
+            branch != null ? null : (companyId.HasValue && companyId.Value != Guid.Empty ? companyId : null),
+            branch?.Id,
+            cancellationToken);
 
-        var companyAddress = string.Join(", ", new[] { company.AddressLine1, company.AddressLine2, company.City, company.State, company.Pincode }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        var companyAddress = company != null
+            ? string.Join(", ", new[] { company.AddressLine1, company.AddressLine2, company.City, company.State, company.Pincode }.Where(x => !string.IsNullOrWhiteSpace(x)))
+            : string.Empty;
+
+        var branchAddress = branch != null
+            ? string.Join(", ", new[] { branch.AddressLine1, branch.City, branch.State, branch.Pincode }.Where(x => !string.IsNullOrWhiteSpace(x)))
+            : null;
 
         return new CustomerStatementDto
         {
@@ -603,14 +735,20 @@ public class CustomerReceivableService : ICustomerReceivableService
             CustomerPhone = customer.Phone,
             CustomerAddress = customer.Address,
             CustomerGstin = customer.GSTIN,
-            CompanyId = company.Id,
-            CompanyName = company.TradeName ?? company.LegalName,
-            CompanyGstin = company.GSTIN,
+            CompanyId = company?.Id,
+            CompanyName = company != null ? (company.TradeName ?? company.LegalName) : "All Branches & Companies",
+            CompanyGstin = company?.GSTIN,
             CompanyAddress = companyAddress,
-            CompanyPhone = company.Phone,
-            CompanyEmail = company.Email,
-            StartDate = startDate,
-            EndDate = endDate,
+            CompanyPhone = company?.Phone,
+            CompanyEmail = company?.Email,
+            BranchId = branch?.Id,
+            BranchName = branch?.Name,
+            BranchCode = branch?.BranchCode,
+            BranchAddress = branchAddress,
+            BranchPhone = branch?.Phone,
+            IsLifetime = isLifetime || !startDate.HasValue,
+            StartDate = effectiveStart,
+            EndDate = effectiveEnd,
             OpeningBalance = openingBalance,
             TotalDebits = totalDebits,
             TotalCredits = totalCredits,

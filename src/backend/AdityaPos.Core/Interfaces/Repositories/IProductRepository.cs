@@ -32,4 +32,6 @@ public interface IProductRepository : IRepository<Product>
     Task AddVariantAsync(ProductVariant variant, CancellationToken cancellationToken = default);
 
     Task AddBarcodeAsync(ProductBarcode barcode, CancellationToken cancellationToken = default);
+
+    Task<Product?> GetProductWithVariantsForUpdateAsync(Guid id, CancellationToken cancellationToken = default);
 }

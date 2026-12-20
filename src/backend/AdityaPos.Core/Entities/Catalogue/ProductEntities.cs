@@ -9,6 +9,7 @@ public class Product : BaseEntity, ITenantScoped
     public Guid? SubCategoryId { get; set; }
     public Guid? BrandId { get; set; }
     public string Name { get; set; } = string.Empty; // e.g. "Royale Luxury Emulsion"
+    public string? AliasName { get; set; } // Optional short/local search alias name
     public string Code { get; set; } = string.Empty; // e.g. "PRD-ROYALE"
     public string? Description { get; set; }
     public string? HsnCode { get; set; } // e.g. "3209"

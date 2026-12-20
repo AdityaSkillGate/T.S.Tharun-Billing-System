@@ -72,7 +72,8 @@ public class ProductService : IProductService
                 CategoryId = request.CategoryId,
                 SubCategoryId = request.SubCategoryId,
                 BrandId = request.BrandId,
-                Name = request.Name,
+                Name = request.Name.Trim(),
+                AliasName = string.IsNullOrWhiteSpace(request.AliasName) ? null : request.AliasName.Trim(),
                 Code = productCode,
                 Description = request.Description,
                 HsnCode = request.HsnCode,
@@ -168,6 +169,7 @@ public class ProductService : IProductService
                 CategoryId = product.CategoryId,
                 BrandId = product.BrandId,
                 Name = product.Name,
+                AliasName = product.AliasName,
                 Code = product.Code,
                 HsnCode = product.HsnCode,
                 IsActive = true
@@ -178,5 +180,132 @@ public class ProductService : IProductService
             await _unitOfWork.RollbackTransactionAsync(cancellationToken);
             throw;
         }
+    }
+
+    public async Task<ProductDetailDto> UpdateProductAsync(Guid id, UpdateProductRequest request, CancellationToken cancellationToken = default)
+    {
+        var tenantId = _currentUserService.TenantId;
+        if (!tenantId.HasValue)
+            throw new InvalidOperationException("No active tenant context found.");
+
+        var product = await _productRepository.GetProductWithVariantsForUpdateAsync(id, cancellationToken)
+            ?? throw new KeyNotFoundException($"Product {id} not found.");
+
+        if (string.IsNullOrWhiteSpace(request.Name))
+            throw new ArgumentException("Product name is required.");
+
+        var newCode = string.IsNullOrWhiteSpace(request.Code) ? product.Code : request.Code.Trim().ToUpperInvariant();
+        if (!string.Equals(newCode, product.Code, StringComparison.OrdinalIgnoreCase) &&
+            await _productRepository.ProductCodeExistsAsync(newCode, cancellationToken))
+        {
+            throw new ArgumentException($"Product code '{newCode}' already exists.");
+        }
+
+        await _unitOfWork.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            product.CategoryId = request.CategoryId;
+            product.SubCategoryId = request.SubCategoryId;
+            product.BrandId = request.BrandId;
+            product.Name = request.Name.Trim();
+            product.AliasName = string.IsNullOrWhiteSpace(request.AliasName) ? null : request.AliasName.Trim();
+            product.Code = newCode;
+            product.Description = request.Description;
+            product.HsnCode = string.IsNullOrWhiteSpace(request.HsnCode) ? null : request.HsnCode.Trim();
+            product.IsActive = request.IsActive;
+            product.UpdatedAt = DateTime.UtcNow;
+
+            var existingVariantsById = product.Variants.ToDictionary(v => v.Id);
+            var variantIndex = product.Variants.Count + 1;
+
+            foreach (var vr in request.Variants)
+            {
+                if (vr.Id.HasValue && existingVariantsById.TryGetValue(vr.Id.Value, out var existing))
+                {
+                    var desiredSku = string.IsNullOrWhiteSpace(vr.SKU) ? existing.SKU : vr.SKU.Trim().ToUpperInvariant();
+                    if (!string.Equals(desiredSku, existing.SKU, StringComparison.OrdinalIgnoreCase) &&
+                        await _productRepository.SkuExistsAsync(desiredSku, cancellationToken))
+                    {
+                        throw new ArgumentException($"SKU '{desiredSku}' already exists.");
+                    }
+
+                    existing.VariantName = vr.VariantName.Trim();
+                    existing.SKU = desiredSku;
+                    existing.PrimaryBarcode = string.IsNullOrWhiteSpace(vr.PrimaryBarcode) ? null : vr.PrimaryBarcode.Trim();
+                    existing.UnitId = vr.UnitId;
+                    existing.TaxRateId = vr.TaxRateId;
+                    existing.Size = vr.Size;
+                    existing.Colour = vr.Colour;
+                    existing.Model = vr.Model;
+                    existing.PurchasePrice = vr.PurchasePrice;
+                    existing.SellingPrice = vr.SellingPrice;
+                    existing.MRP = vr.MRP;
+                    existing.WholesalePrice = vr.WholesalePrice;
+                    existing.ReorderLevel = vr.ReorderLevel;
+                    existing.IsActive = vr.IsActive;
+                    existing.UpdatedAt = DateTime.UtcNow;
+                }
+                else
+                {
+                    var sku = string.IsNullOrWhiteSpace(vr.SKU)
+                        ? $"{product.Code}-V{variantIndex++}"
+                        : vr.SKU.Trim().ToUpperInvariant();
+
+                    if (await _productRepository.SkuExistsAsync(sku, cancellationToken))
+                    {
+                        sku = $"{sku}-{Guid.NewGuid().ToString()[..3].ToUpperInvariant()}";
+                    }
+
+                    var newVariant = new ProductVariant
+                    {
+                        TenantId = tenantId.Value,
+                        ProductId = product.Id,
+                        VariantName = vr.VariantName.Trim(),
+                        SKU = sku,
+                        PrimaryBarcode = string.IsNullOrWhiteSpace(vr.PrimaryBarcode) ? null : vr.PrimaryBarcode.Trim(),
+                        UnitId = vr.UnitId,
+                        TaxRateId = vr.TaxRateId,
+                        Size = vr.Size,
+                        Colour = vr.Colour,
+                        Model = vr.Model,
+                        PurchasePrice = vr.PurchasePrice,
+                        SellingPrice = vr.SellingPrice,
+                        MRP = vr.MRP,
+                        WholesalePrice = vr.WholesalePrice,
+                        ReorderLevel = vr.ReorderLevel,
+                        IsActive = true
+                    };
+                    await _productRepository.AddVariantAsync(newVariant, cancellationToken);
+                }
+            }
+
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.CommitTransactionAsync(cancellationToken);
+
+            return (await _productRepository.GetProductDetailByIdAsync(product.Id, cancellationToken))!;
+        }
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    public async Task<bool> DeleteProductAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var product = await _productRepository.GetProductWithVariantsForUpdateAsync(id, cancellationToken);
+        if (product == null) return false;
+
+        product.IsActive = false;
+        product.IsDeleted = true;
+        product.UpdatedAt = DateTime.UtcNow;
+        foreach (var v in product.Variants)
+        {
+            v.IsActive = false;
+            v.IsDeleted = true;
+            v.UpdatedAt = DateTime.UtcNow;
+        }
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return true;
     }
 }

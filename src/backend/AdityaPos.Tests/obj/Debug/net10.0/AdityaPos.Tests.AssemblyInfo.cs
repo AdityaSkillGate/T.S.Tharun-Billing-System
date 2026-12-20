@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("AdityaPos.Tests")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+2fbc4647075611c99bd62095f0f5ffff839433c5")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+9e58ec587790737ba936eabe8d4fd305797c76a7")]
 [assembly: System.Reflection.AssemblyProductAttribute("AdityaPos.Tests")]
 [assembly: System.Reflection.AssemblyTitleAttribute("AdityaPos.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

@@ -16,15 +16,21 @@ public class InventoryController : ControllerBase
     private readonly IInventoryService _inventoryService;
     private readonly ICurrentUserService _currentUserService;
     private readonly AppDbContext _context;
+    private readonly IFeatureAccessService? _featureAccessService;
+    private readonly AdityaPos.Infrastructure.Services.BulkStockPriceService? _bulkService;
 
     public InventoryController(
         IInventoryService inventoryService,
         ICurrentUserService currentUserService,
-        AppDbContext context)
+        AppDbContext context,
+        IFeatureAccessService? featureAccessService = null,
+        AdityaPos.Infrastructure.Services.BulkStockPriceService? bulkService = null)
     {
         _inventoryService = inventoryService;
         _currentUserService = currentUserService;
         _context = context;
+        _featureAccessService = featureAccessService;
+        _bulkService = bulkService;
     }
 
     private async Task<bool> CanAccessBranchAsync(Guid branchId)
@@ -176,6 +182,74 @@ public class InventoryController : ControllerBase
         return Ok(alerts);
     }
 
+    [HttpGet("bulk-update/export")]
+    public async Task<IActionResult> ExportBulkQtyPriceTemplate(
+        [FromQuery] Guid? branchId = null,
+        [FromQuery] Guid? companyId = null,
+        [FromQuery] string format = "xlsx",
+        CancellationToken cancellationToken = default)
+    {
+        if (branchId.HasValue && branchId.Value != Guid.Empty && !await CanAccessBranchAsync(branchId.Value))
+            return Forbid();
+
+        if (_bulkService == null)
+            return StatusCode(500, new { message = "Bulk export service is not registered." });
+
+        try
+        {
+            var (bytes, contentType, fileName) = await _bulkService.ExportAsync(branchId, companyId, format, cancellationToken);
+            return File(bytes, contentType, fileName);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpPost("bulk-update/import")]
+    [RequestSizeLimit(20_000_000)]
+    public async Task<IActionResult> ImportBulkQtyPrice(
+        IFormFile file,
+        [FromForm] Guid? defaultBranchId = null,
+        [FromForm] string defaultGstMode = "Inclusive",
+        CancellationToken cancellationToken = default)
+    {
+        if (file == null || file.Length == 0)
+            return BadRequest(new { message = "Please select an Excel (.xlsx / .xls) or CSV file to upload." });
+
+        if (defaultBranchId.HasValue && defaultBranchId.Value != Guid.Empty && !await CanAccessBranchAsync(defaultBranchId.Value))
+            return Forbid();
+
+        if (_bulkService == null)
+            return StatusCode(500, new { message = "Bulk import service is not registered." });
+
+        try
+        {
+            if (_featureAccessService != null && _currentUserService.TenantId.HasValue)
+            {
+                await _featureAccessService.EnsureEnabledAsync(_currentUserService.TenantId.Value, defaultBranchId, "inventory.adjust", cancellationToken);
+            }
+
+            using var stream = file.OpenReadStream();
+            var result = await _bulkService.ImportAsync(
+                stream,
+                file.FileName,
+                defaultBranchId,
+                defaultGstMode,
+                _currentUserService.UserId,
+                cancellationToken);
+            return Ok(result);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { message = $"Failed to import Excel file: {ex.Message}" });
+        }
+    }
+
     [HttpGet("adjustments")]
     public async Task<IActionResult> GetStockAdjustments([FromQuery] Guid? branchId)
     {
@@ -206,9 +280,17 @@ public class InventoryController : ControllerBase
 
         try
         {
+            if (_featureAccessService != null && _currentUserService.TenantId.HasValue)
+            {
+                await _featureAccessService.EnsureEnabledAsync(_currentUserService.TenantId.Value, request.BranchId, "inventory.adjust");
+            }
             var userId = _currentUserService.UserId;
             var created = await _inventoryService.CreateStockAdjustmentAsync(request, userId);
             return Ok(created);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message });
         }
         catch (InvalidOperationException ex)
         {

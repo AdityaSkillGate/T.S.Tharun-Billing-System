@@ -13,6 +13,7 @@ public class BranchStockDto
     public Guid? ProductId { get; set; }
     public Guid ProductVariantId { get; set; }
     public string ProductName { get; set; } = string.Empty;
+    public string? AliasName { get; set; }
     public string ProductCode { get; set; } = string.Empty;
     public string VariantName { get; set; } = string.Empty;
     public string SKU { get; set; } = string.Empty;
@@ -66,6 +67,7 @@ public class ConsolidatedProductStockDto
 {
     public Guid ProductId { get; set; }
     public string ProductName { get; set; } = string.Empty;
+    public string? AliasName { get; set; }
     public string ProductCode { get; set; } = string.Empty;
     public string CategoryName { get; set; } = string.Empty;
     public string BrandName { get; set; } = string.Empty;

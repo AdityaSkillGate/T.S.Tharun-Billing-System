@@ -16,3 +16,15 @@ C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure
 C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\obj\Debug\net10.0\AdityaPos.Infrastructure.genruntimeconfig.cache
 C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\obj\Debug\net10.0\ref\AdityaPos.Infrastructure.dll
 C:\Users\hp\Downloads\Aditya-POS\Aditya-POS\src\backend\AdityaPos.Infrastructure\obj\Debug\net10.0\AdityaPos.Infrastructure.sourcelink.json
+C:\Users\hp\.gemini\antigravity\brain\32a196d6-af56-4660-b190-b88ace897048\scratch\api_build\AdityaPos.Infrastructure.deps.json
+C:\Users\hp\.gemini\antigravity\brain\32a196d6-af56-4660-b190-b88ace897048\scratch\api_build\AdityaPos.Infrastructure.runtimeconfig.json
+C:\Users\hp\.gemini\antigravity\brain\32a196d6-af56-4660-b190-b88ace897048\scratch\api_build\AdityaPos.Infrastructure.dll
+C:\Users\hp\.gemini\antigravity\brain\32a196d6-af56-4660-b190-b88ace897048\scratch\api_build\AdityaPos.Infrastructure.pdb
+C:\Users\hp\.gemini\antigravity\brain\32a196d6-af56-4660-b190-b88ace897048\scratch\tests_build\AdityaPos.Infrastructure.deps.json
+C:\Users\hp\.gemini\antigravity\brain\32a196d6-af56-4660-b190-b88ace897048\scratch\tests_build\AdityaPos.Infrastructure.runtimeconfig.json
+C:\Users\hp\.gemini\antigravity\brain\32a196d6-af56-4660-b190-b88ace897048\scratch\tests_build\AdityaPos.Infrastructure.dll
+C:\Users\hp\.gemini\antigravity\brain\32a196d6-af56-4660-b190-b88ace897048\scratch\tests_build\AdityaPos.Infrastructure.pdb
+C:\Users\hp\.gemini\antigravity\brain\32a196d6-af56-4660-b190-b88ace897048\scratch\api_build2\AdityaPos.Infrastructure.deps.json
+C:\Users\hp\.gemini\antigravity\brain\32a196d6-af56-4660-b190-b88ace897048\scratch\api_build2\AdityaPos.Infrastructure.runtimeconfig.json
+C:\Users\hp\.gemini\antigravity\brain\32a196d6-af56-4660-b190-b88ace897048\scratch\api_build2\AdityaPos.Infrastructure.dll
+C:\Users\hp\.gemini\antigravity\brain\32a196d6-af56-4660-b190-b88ace897048\scratch\api_build2\AdityaPos.Infrastructure.pdb

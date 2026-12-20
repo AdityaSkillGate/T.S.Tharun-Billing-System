@@ -87,6 +87,8 @@ public class CustomerReceivableLedgerEntryDto
     public ReceivableEntryType EntryType { get; set; }
     public string EntryTypeName { get; set; } = string.Empty;
     public DateTime EntryDate { get; set; }
+    public DateTime? InvoiceDate { get; set; }
+    public string? PaymentMethodName { get; set; }
     public string ReferenceNumber { get; set; } = string.Empty;
     public decimal DebitAmount { get; set; }
     public decimal CreditAmount { get; set; }
@@ -131,6 +133,20 @@ public class CustomerReceivableSummaryDto
     public decimal UnallocatedAdvanceBalance { get; set; }
     public decimal NetReceivableBalance { get; set; }
     public List<CustomerCompanyBalanceDto> CompanyBalances { get; set; } = new();
+    public List<CustomerBranchBalanceDto> BranchBalances { get; set; } = new();
+}
+
+public class CustomerBranchBalanceDto
+{
+    public Guid BranchId { get; set; }
+    public string BranchName { get; set; } = string.Empty;
+    public string BranchCode { get; set; } = string.Empty;
+    public Guid CompanyId { get; set; }
+    public string CompanyName { get; set; } = string.Empty;
+    public string? CompanyGstin { get; set; }
+    public decimal OutstandingBalance { get; set; }
+    public decimal OverdueBalance { get; set; }
+    public decimal UnallocatedAdvance { get; set; }
 }
 
 public class CustomerCompanyBalanceDto
@@ -204,12 +220,18 @@ public class CustomerStatementDto
     public string CustomerPhone { get; set; } = string.Empty;
     public string? CustomerAddress { get; set; }
     public string? CustomerGstin { get; set; }
-    public Guid CompanyId { get; set; }
+    public Guid? CompanyId { get; set; }
     public string CompanyName { get; set; } = string.Empty;
     public string? CompanyGstin { get; set; }
     public string? CompanyAddress { get; set; }
     public string? CompanyPhone { get; set; }
     public string? CompanyEmail { get; set; }
+    public Guid? BranchId { get; set; }
+    public string? BranchName { get; set; }
+    public string? BranchCode { get; set; }
+    public string? BranchAddress { get; set; }
+    public string? BranchPhone { get; set; }
+    public bool IsLifetime { get; set; }
     public DateTime StartDate { get; set; }
     public DateTime EndDate { get; set; }
     public decimal OpeningBalance { get; set; }
@@ -223,8 +245,12 @@ public class CustomerStatementDto
 public class CustomerStatementLineDto
 {
     public DateTime Date { get; set; }
+    public DateTime? InvoiceDate { get; set; }
     public string ReferenceNumber { get; set; } = string.Empty;
     public string TransactionType { get; set; } = string.Empty;
+    public string? PaymentMethodName { get; set; }
+    public string? BranchName { get; set; }
+    public string? CompanyName { get; set; }
     public string Description { get; set; } = string.Empty;
     public decimal Debit { get; set; }
     public decimal Credit { get; set; }

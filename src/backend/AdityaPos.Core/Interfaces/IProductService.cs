@@ -23,4 +23,8 @@ public interface IProductService
         CancellationToken cancellationToken = default);
 
     Task<ProductDetailDto> CreateProductAsync(CreateProductRequest request, CancellationToken cancellationToken = default);
+
+    Task<ProductDetailDto> UpdateProductAsync(Guid id, UpdateProductRequest request, CancellationToken cancellationToken = default);
+
+    Task<bool> DeleteProductAsync(Guid id, CancellationToken cancellationToken = default);
 }

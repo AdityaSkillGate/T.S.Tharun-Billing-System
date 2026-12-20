@@ -280,33 +280,35 @@ public class CustomersController : ControllerBase
         Guid id,
         [FromQuery] DateTime? fromDate,
         [FromQuery] DateTime? toDate,
-        [FromQuery] Guid? companyId)
+        [FromQuery] Guid? companyId,
+        [FromQuery] Guid? branchId)
     {
-        var entries = await _arService.GetCustomerLedgerAsync(id, fromDate, toDate, companyId);
+        var entries = await _arService.GetCustomerLedgerAsync(id, fromDate, toDate, companyId, branchId);
         return Ok(entries);
     }
 
     [HttpGet("{id:guid}/invoices/outstanding")]
     public async Task<IActionResult> GetCustomerOutstandingInvoices(
         Guid id,
-        [FromQuery] Guid? companyId)
+        [FromQuery] Guid? companyId,
+        [FromQuery] Guid? branchId)
     {
-        var invoices = await _arService.GetCustomerOutstandingInvoicesAsync(id, companyId);
+        var invoices = await _arService.GetCustomerOutstandingInvoicesAsync(id, companyId, branchId);
         return Ok(invoices);
     }
 
     [HttpGet("{id:guid}/statement")]
     public async Task<IActionResult> GetCustomerStatement(
         Guid id,
-        [FromQuery] Guid companyId,
+        [FromQuery] Guid? companyId,
+        [FromQuery] Guid? branchId,
         [FromQuery] DateTime? startDate,
-        [FromQuery] DateTime? endDate)
+        [FromQuery] DateTime? endDate,
+        [FromQuery] bool lifetime = false)
     {
         try
         {
-            var start = startDate ?? DateTime.UtcNow.AddMonths(-1);
-            var end = endDate ?? DateTime.UtcNow;
-            var statement = await _arService.GetCustomerStatementAsync(id, companyId, start, end);
+            var statement = await _arService.GetCustomerStatementAsync(id, companyId, startDate, endDate, branchId, lifetime);
             return Ok(statement);
         }
         catch (KeyNotFoundException ex)

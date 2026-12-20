@@ -16,16 +16,25 @@ public class TenantConfigurationsController : ControllerBase
     private readonly AppDbContext _context;
     private readonly ICurrentUserService _currentUserService;
     private readonly ICurrentTenantService? _currentTenantService;
+    private readonly IFeatureAccessService _featureAccessService;
 
     public TenantConfigurationsController(
         AppDbContext context,
         ICurrentUserService currentUserService,
-        ICurrentTenantService? currentTenantService = null)
+        ICurrentTenantService? currentTenantService = null,
+        IFeatureAccessService? featureAccessService = null)
     {
         _context = context;
         _currentUserService = currentUserService;
         _currentTenantService = currentTenantService;
+        _featureAccessService = featureAccessService ?? new AdityaPos.Infrastructure.Services.FeatureAccessService(context, currentUserService);
     }
+
+    private bool IsAdminOrSuperAdmin() =>
+        _currentUserService.IsSuperAdmin ||
+        _currentUserService.Roles.Any(r =>
+            r.Contains("Owner", StringComparison.OrdinalIgnoreCase) ||
+            r.Contains("Admin", StringComparison.OrdinalIgnoreCase));
 
     private Guid? ResolveTargetTenantId(Guid? explicitTenantId)
     {
@@ -245,6 +254,59 @@ public class TenantConfigurationsController : ControllerBase
         return Ok(new { message = "Inventory settings updated successfully." });
     }
 
+    [HttpGet("features/effective")]
+    public async Task<ActionResult<EffectiveFeaturesDto>> GetEffectiveFeatures(
+        [FromQuery] Guid? branchId,
+        [FromQuery] Guid? tenantId,
+        CancellationToken cancellationToken)
+    {
+        var targetTenantId = ResolveTargetTenantId(tenantId);
+        if (!targetTenantId.HasValue)
+            return BadRequest(new { message = "No tenant specified." });
+
+        var effectiveBranchId = branchId.HasValue && branchId.Value != Guid.Empty
+            ? branchId
+            : _currentUserService.BranchId;
+
+        var result = await _featureAccessService.GetEffectiveFeaturesAsync(targetTenantId.Value, effectiveBranchId, cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpGet("features")]
+    public async Task<ActionResult<BranchFeatureMatrixDto>> GetFeatureMatrix(
+        [FromQuery] Guid? branchId,
+        [FromQuery] Guid? tenantId,
+        CancellationToken cancellationToken)
+    {
+        if (!IsAdminOrSuperAdmin())
+            return StatusCode(403, new { message = "Admin or Super Admin access is required to manage feature configuration." });
+
+        var targetTenantId = ResolveTargetTenantId(tenantId);
+        if (!targetTenantId.HasValue)
+            return BadRequest(new { message = "No tenant specified." });
+
+        var matrix = await _featureAccessService.GetFeatureMatrixAsync(targetTenantId.Value, branchId, cancellationToken);
+        return Ok(matrix);
+    }
+
+    [HttpPut("features")]
+    public async Task<IActionResult> UpdateFeatureMatrix(
+        [FromBody] UpdateBranchFeatureSettingsRequest request,
+        [FromQuery] Guid? tenantId,
+        CancellationToken cancellationToken)
+    {
+        if (!IsAdminOrSuperAdmin())
+            return StatusCode(403, new { message = "Admin or Super Admin access is required to update feature configuration." });
+
+        var targetTenantId = ResolveTargetTenantId(tenantId);
+        if (!targetTenantId.HasValue)
+            return BadRequest(new { message = "No tenant specified." });
+
+        await _featureAccessService.UpdateFeaturesAsync(targetTenantId.Value, request, cancellationToken);
+        var updated = await _featureAccessService.GetFeatureMatrixAsync(targetTenantId.Value, request.BranchId, cancellationToken);
+        return Ok(new { message = "Feature access configuration saved successfully.", matrix = updated });
+    }
+
     [HttpGet("database-storage")]
     public async Task<ActionResult<DatabaseStorageStatusDto>> GetDatabaseStorageStatus(CancellationToken cancellationToken)
     {
@@ -372,7 +434,7 @@ public class TenantConfigurationsController : ControllerBase
             Sales = await _context.Sales.IgnoreQueryFilters().LongCountAsync(cancellationToken),
             SaleItems = await _context.SaleItems.IgnoreQueryFilters().LongCountAsync(cancellationToken),
             SalesReturns = await _context.SalesReturns.IgnoreQueryFilters().LongCountAsync(cancellationToken),
-            Estimates = await _context.Estimates.IgnoreQueryFilters().LongCountAsync(cancellationToken),
+            Estimates = await _context.Estimates.IgnoreQueryFilters().LongCountAsync(e => !e.IsDeleted, cancellationToken),
             Products = await _context.Products.IgnoreQueryFilters().LongCountAsync(cancellationToken),
             ProductVariants = await _context.ProductVariants.IgnoreQueryFilters().LongCountAsync(cancellationToken),
             Customers = await _context.Customers.IgnoreQueryFilters().LongCountAsync(cancellationToken),
